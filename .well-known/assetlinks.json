@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "online.turnupmusic.app",
+    "sha256_cert_fingerprints": ["07:AD:3B:87:32:E2:BA:49:C9:96:5B:53:FE:14:A8:47:4C:97:00:33:C2:EE:2F:79:A0:75:C1:AC:67:3D:95:BD"]
+  }
+}]
