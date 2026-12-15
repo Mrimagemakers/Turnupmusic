@@ -773,6 +773,7 @@ dialog.socdlg{width:min(1000px,calc(100% - 16px));max-height:calc(100dvh - 16px)
 @media (max-width:1024px),(pointer:coarse){.xp-bottom .partybar.dashgrid,.xp-bottom .btnrow.dtiles{overflow-x:visible;flex-wrap:wrap}.dtiles{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}}
 /* Stage controls: minimize to a slim bar (default on phones and tablets) */
 .xp-minibar{display:none}
+.questapp .questhide{display:none!important}
 /* the dashboard never covers the whole screen: it scrolls, and "Hide controls" stays pinned on top */
 .xp-bottom{max-height:calc(100% - 96px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,194,26,.5) transparent}
 .stage:not(.dashmin) .xp-hide{position:sticky;top:0;z-index:3;background:rgba(20,13,10,.92)}
@@ -1364,7 +1365,7 @@ dialog.socdlg{width:min(1000px,calc(100% - 16px));max-height:calc(100dvh - 16px)
   <h2>★ Turn Up memberships</h2>
   <div id="vipStatus" class="vipstatus"></div>
   <div class="tiers" id="vipTiers"></div>
-  <p class="hint">Memberships are for adults 18+. Pay with the button on a plan; your membership turns on once it's confirmed (usually within a day). Cancel any time from the receipt email.</p>
+  <p class="hint questhide">Memberships are for adults 18+. Pay with the button on a plan; your membership turns on once it's confirmed (usually within a day). Cancel any time from the receipt email.</p>
   <div class="vipperks" hidden>
     <div><b>🎧 DJ booth</b><span>Spin your own music and stations for the whole party, with two decks, a crossfader and effects.</span></div>
     <div><b>📅 Host events</b><span>Put your shows on the Live Events calendar and run them as the DJ.</span></div>
@@ -1626,6 +1627,10 @@ const IS_TV = (() => { try{ const q = new URLSearchParams(location.search).get("
     const p = localStorage.getItem("tum:tvMode"); if (p === "true") return true; if (p === "false") return false; }catch(e){}
   return /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|\bAFT[A-Z]|Android ?TV|Google ?TV|CrKey|HbbTV|Roku|VIDAA|Hisense|Viera|Opera TV|AppleTV|\bDTV\b|LargeScreen/i.test(UA) || (/Android/.test(UA) && !/Mobile/.test(UA) && /\bTV\b/.test(UA)); })();
 if (IS_TV) document.documentElement.classList.add("tv");
+/* opened from the Meta Quest app (the APK starts at /app/?source=quest); remembered for this session */
+const IN_QUEST_APP = (() => { try{ const q = /[?&]source=quest\b/.test(location.search) || /^android-app:\/\/online\.turnupmusic\.app/.test(document.referrer || "");
+  if (q) sessionStorage.setItem("tum:questApp", "1"); return q || sessionStorage.getItem("tum:questApp") === "1"; }catch(e){ return false; } })();
+if (IN_QUEST_APP) document.documentElement.classList.add("questapp");
 const IN_FRAME = (() => { try{ return window.self !== window.top; }catch(e){ return true; } })();
 let audio = null, actx = null, analyser = null, freq = null, vizLive = false, playToken = 0;
 
@@ -11759,7 +11764,7 @@ const Account = {
         ${a.email ? "" : `<details class="acctmore" open><summary>📧 Sign in with an email from now on</summary><p>You signed up with an account name. Add an email and a passcode (it can be the same one) and use those to sign in from now on. Your progress moves over.</p>
           <label>Email address<input id="acctNewEmail" type="email" maxlength="80" autocapitalize="off" spellcheck="false" placeholder="you@example.com"></label><label>Passcode<input id="acctNewPass" type="password" minlength="8" placeholder="at least 8 characters"></label>
           <p id="acctMoveMsg" class="hint" role="status"></p><button class="primary tiny" id="acctMove" type="button">Switch to email sign-in</button></details>`}
-        <details class="acctmore"><summary>More</summary><p>Signing out keeps everything on this device. <b>Erase my saved copy</b> replaces the copy stored online with an empty one.</p><button class="ghost tiny" id="acctErase" type="button">Erase my saved copy</button></details>`;
+        <details class="acctmore"><summary>More</summary><p>Signing out keeps everything on this device. <b>Erase my saved copy</b> replaces the copy stored online with an empty one. <b>Delete my account</b> erases the online copy, asks every save server to remove it, and signs you out here. <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p><div class="btnrow"><button class="ghost tiny" id="acctErase" type="button">Erase my saved copy</button><button class="ghost tiny" id="acctDelete" type="button">🗑 Delete my account</button></div></details>`;
       return; }
     const create = this.tab === "new";
     d.innerHTML = `<div class="tabs acct-tabs"><button type="button" data-t="in" class="${create ? "" : "on"}">Sign in</button><button type="button" data-t="new" class="${create ? "on" : ""}">Create account</button></div>
@@ -11827,11 +11832,19 @@ const Account = {
   async out(){ if (store.get("acctDirty", false)) await this.push(false); this.applying = true; store.set("acct", null); store.set("acctDirty", false); this.applying = false; toast("Signed out. Your things stay on this device."); this.tab = "in"; this.paint(); this.badge(); },
   async erase(){ const a = this.state(); if (!a || !confirm("Replace the copy saved online with an empty one? Things on this device stay.")) return;
     try{ const ev = TUNet.finalizeEvent({kind: this.KIND, created_at: Math.floor(Date.now()/1000), content: "", tags: [["d", this.D]]}, this.unhex(a.sk)); await Promise.any(Events.pool().publish(NET.relays, ev)); toast("Saved copy erased."); }catch(e){ toast("Couldn't reach the network."); } },
+  async remove(){ const a = this.state(); if (!a || !confirm("Delete your Turn Up Music account? The copy saved online is erased, the save servers are asked to delete it, and you're signed out on this device. This can't be undone.")) return;
+    const now = Math.floor(Date.now()/1000), sk = this.unhex(a.sk);
+    try{ const blank = TUNet.finalizeEvent({kind: this.KIND, created_at: now, content: "", tags: [["d", this.D]]}, sk);
+      const del = TUNet.finalizeEvent({kind: 5, created_at: now + 1, content: "Account deleted by its owner", tags: [["a", `${this.KIND}:${a.pk || TUNet.getPublicKey(sk)}:${this.D}`], ["k", String(this.KIND)]]}, sk);
+      await Promise.any(Events.pool().publish(NET.relays, blank)); try{ await Promise.any(Events.pool().publish(NET.relays, del)); }catch(e){}
+    }catch(e){ toast("Couldn't reach the network, so nothing was deleted. Try again when you're online."); return; }
+    this.applying = true; store.set("acct", null); store.set("acctDirty", false); store.set("acctAt", 0); this.applying = false;
+    this.tab = "in"; this.paint(); this.badge(); toast("Your account was deleted. Things on this device stay until you clear them."); },
   init(){
     const b = $("#btnAccount"), d = $("#acctDlg"); if (!b || !d) return;
     b.addEventListener("click", () => this.open());
     d.addEventListener("click", e => { const t = e.target.closest("[data-t]"); if (t){ this.tab = t.dataset.t; this.paint(); }
-      if (e.target.id === "acctSave") this.push(true); if (e.target.id === "acctOut") this.out(); if (e.target.id === "acctErase") this.erase(); if (e.target.id === "acctMove") this.moveToEmail(); if (e.target.id === "acctClose") d.close(); });
+      if (e.target.id === "acctSave") this.push(true); if (e.target.id === "acctOut") this.out(); if (e.target.id === "acctErase") this.erase(); if (e.target.id === "acctDelete") this.remove(); if (e.target.id === "acctMove") this.moveToEmail(); if (e.target.id === "acctClose") d.close(); });
     d.addEventListener("change", e => { if (e.target.id === "acctShow") for (const id of ["acctPass", "acctPass2"]) { const i = $("#" + id); if (i) i.type = e.target.checked ? "text" : "password"; } });
     d.addEventListener("submit", e => { if (e.target.id === "acctForm"){ e.preventDefault(); this.submit(); } });
     document.addEventListener("visibilitychange", () => { if (document.hidden && this.signedIn() && store.get("acctDirty", false)){ clearTimeout(this._t); this.push(false); } });
@@ -12575,10 +12588,11 @@ const VIP = {
     if ($("#vipId")) $("#vipId").textContent = this.me() || "available when online";
     if ($("#vipBuy")) $("#vipBuy").hidden = role === "owner";
     if ($("#vipBuyNote")) $("#vipBuyNote").textContent = this.cfg.payUrl ? `${this.cfg.price}. After you pay, your VIP turns on automatically once it's confirmed (usually within a day). Keep your member ID handy.${this.cfg.note ? " " + this.cfg.note : ""}` : "VIP sign-up opens soon. Ask the host for a membership and give them your member ID.";
-    if ($("#vipPay")) $("#vipPay").hidden = !this.cfg.payUrl;
+    if ($("#vipPay")) $("#vipPay").hidden = !this.cfg.payUrl || IN_QUEST_APP;
+    if (IN_QUEST_APP && $("#vipBuyNote")) $("#vipBuyNote").textContent = "Memberships can't be bought in the Quest app. If you already have one, all its perks work here.";
     if ($("#vipAdmin")) $("#vipAdmin").hidden = role !== "owner";
     if ($("#vipTiers")){ const cur = role === "mod" ? "vip" : role === "owner" ? "pro" : role;
-      $("#vipTiers").innerHTML = this.TIERS.map(t => `<div class="tier${t.id === cur ? " cur" : ""}"><h4>${t.id === "guest" ? "Free" : esc(this.badge(t.id))}</h4><div class="price">${esc(t.id === "guest" ? "Free" : this.tierPrice(t.id)).replace(/ \/ (\w+)/, " <small>/ $1</small>")}</div>${t.id !== "guest" ? `<div class="hint">Everything in ${t.id === "plus" ? "Free" : t.id === "vip" ? "Plus" : "VIP"}, plus:</div>` : ""}<ul>${t.perks.map(p => `<li>${esc(p)}</li>`).join("")}</ul>${t.id === cur ? `<span class="curtag">✓ Your plan</span>` : t.id !== "guest" && this.rank(t.id) > this.rank(role) ? `<button class="primary tiny" type="button" data-tier="${t.id}">Choose ${esc(t.name)}</button>` : ""}</div>`).join(""); }
+      $("#vipTiers").innerHTML = this.TIERS.map(t => `<div class="tier${t.id === cur ? " cur" : ""}"><h4>${t.id === "guest" ? "Free" : esc(this.badge(t.id))}</h4>${IN_QUEST_APP && t.id !== "guest" ? "" : `<div class="price">${esc(t.id === "guest" ? "Free" : this.tierPrice(t.id)).replace(/ \/ (\w+)/, " <small>/ $1</small>")}</div>`}${t.id !== "guest" ? `<div class="hint">Everything in ${t.id === "plus" ? "Free" : t.id === "vip" ? "Plus" : "VIP"}, plus:</div>` : ""}<ul>${t.perks.map(p => `<li>${esc(p)}</li>`).join("")}</ul>${t.id === cur ? `<span class="curtag">✓ Your plan</span>` : t.id !== "guest" && !IN_QUEST_APP && this.rank(t.id) > this.rank(role) ? `<button class="primary tiny" type="button" data-tier="${t.id}">Choose ${esc(t.name)}</button>` : ""}</div>`).join(""); }
     if ($("#vipOwner")) $("#vipOwner").hidden = role === "owner";
     const b = $("#btnVIP"), b2 = $("#btnVIP2"); const label = role === "guest" ? "★ VIP" : this.badge(role);
     if (b) b.textContent = label; if (b2) b2.textContent = label;
@@ -12593,10 +12607,10 @@ const VIP = {
   bindUI(){
     $("#vipClose").addEventListener("click", () => $("#vipDlg").close());
     $("#vipCopy").addEventListener("click", () => { navigator.clipboard?.writeText(this.me()).then(() => toast("Member ID copied"), () => {}); });
-    $("#vipTiers").addEventListener("click", e => { const b = e.target.closest("[data-tier]"); if (!b) return; const link = this.tierLink(b.dataset.tier);
+    $("#vipTiers").addEventListener("click", e => { const b = e.target.closest("[data-tier]"); if (!b || IN_QUEST_APP) return; const link = this.tierLink(b.dataset.tier);
       if (!link){ toast("Payments for this plan aren't set up yet. Check back soon!"); return; }
       const u = new URL(link); u.searchParams.set("client_reference_id", this.me()); open(u.toString(), "_blank", "noopener"); });
-    $("#vipPay").addEventListener("click", () => { if (!this.cfg.payUrl) return; const u = new URL(this.cfg.payUrl); u.searchParams.set("client_reference_id", this.me()); open(u.toString(), "_blank", "noopener"); });
+    $("#vipPay").addEventListener("click", () => { if (!this.cfg.payUrl || IN_QUEST_APP) return; const u = new URL(this.cfg.payUrl); u.searchParams.set("client_reference_id", this.me()); open(u.toString(), "_blank", "noopener"); });
     $("#vipCheck").addEventListener("click", async () => { await this.load(true); toast(this.myRole() === "guest" ? "No membership yet. It can take a little while after paying." : `You're ${this.badge(this.myRole())}! 🎉`); });
     $("#ownerGo").addEventListener("click", () => this.ownerSignIn($("#ownerCode").value));
     $("#admSaveCfg").addEventListener("click", async () => {
