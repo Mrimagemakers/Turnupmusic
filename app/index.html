@@ -1249,7 +1249,7 @@ dialog.socdlg{width:min(1000px,calc(100% - 16px));max-height:calc(100dvh - 16px)
 
 <dialog id="peerDlg">
   <div class="peercard" id="peerCard"></div>
-  <div class="btnrow end"><button class="ghost" id="peerMute" type="button">Mute</button><button class="ghost" id="peerHide" type="button">Hide</button><button class="primary" id="peerClose" type="button">Close</button></div>
+  <div class="btnrow end"><button class="ghost" id="peerMute" type="button">Mute</button><button class="ghost" id="peerHide" type="button">Block player</button><button class="primary" id="peerClose" type="button">Close</button></div>
 </dialog>
 
 <dialog id="eventsDlg" class="wide">
@@ -1268,7 +1268,9 @@ dialog.socdlg{width:min(1000px,calc(100% - 16px));max-height:calc(100dvh - 16px)
     </div>
     <label class="lbl">Music<select class="field" id="evStation"></select></label>
     <label class="lbl">Description<textarea class="field" id="evDesc" maxlength="400" rows="3" placeholder="What's happening, who's spinning, dress code…"></textarea></label>
-    <p class="hint">Hosted by <b id="evHostName"></b>. When your event starts, you're the DJ: everyone who joins hears your station. Events are shared on a public network, so anyone with Turn Up Music can see them.</p>
+    <label class="saf-opt"><input type="checkbox" id="evPrivate"> Invite only</label>
+    <p class="hint">Invite-only events stay off the public calendar. Anyone with the link can join from 10 minutes before the start until the end. Share it privately. Invitations are saved on this device.</p>
+    <p class="hint">Hosted by <b id="evHostName"></b>. When your event starts, you're the DJ: everyone who joins hears your station. Public events are shared on a public network, so anyone with Turn Up Music can see them.</p>
     <p class="hint">Your host key (to get the Featured badge): <code id="evKey" style="user-select:all;word-break:break-all"></code></p>
     <div class="btnrow end"><button class="ghost" type="button" id="evFlyer">🎨 Make a flyer</button><button class="primary" type="submit" id="evPublish">Publish event</button></div>
   </form>
@@ -1342,7 +1344,7 @@ dialog.socdlg{width:min(1000px,calc(100% - 16px));max-height:calc(100dvh - 16px)
 
 <dialog id="reportDlg">
   <h2>🚩 Report <span id="repWho"></span></h2>
-  <p class="hint">Reports go to the Turn Up Music moderators. The person isn't told who reported them.</p>
+  <p class="hint">Reports use a temporary key. Public relays can see the reported profile, reason, content reference and your note. Leave out personal details and private messages.</p><p id="repContext" class="hint"></p><p role="status" id="repStatus"></p>
   <div id="repReasons" class="rep-reasons"></div>
   <label class="lbl">Anything else? (optional)<textarea class="field" id="repNote" maxlength="400" rows="2"></textarea></label>
   <label class="saf-opt"><input type="checkbox" id="repBlock" checked> Also block them (you won't see or hear them)</label>
@@ -9977,6 +9979,7 @@ $("#btnResetYes").addEventListener("click", () => { S.user = []; S.favs.clear();
   // wait until every part of the app has loaded before opening a deep link
   setTimeout(() => { if (worldLinks[h]){ store.set("world", worldLinks[h]); openStage("lounge"); }
     else if (h === "lounge") openStage("lounge"); else if (h === "stage") openStage("dancers");
+    else if (h.startsWith("invite=")) Events.accept(h.slice(7));
     else if (h === "events") Events.open();
     else if (h === "mogul") setTimeout(() => Mogul.open(), 600);
     else if (h === "empire") setTimeout(() => Mogul.empire(), 600);
@@ -11164,6 +11167,10 @@ const Party = {
     if (!Age.ok("Parties")) return;
     if (!store.get("partyAdvisory", false)){ Safety.advisory(() => this.join(kind, code)); return; }
     if (!this.available()){ toast("The party couldn't connect. Check your internet connection and try again.", 5000); return; }
+    if(kind==="event" && String(code).startsWith("private-")){
+      const invite=Events.privateEvents.get(code);
+      if(!invite || !Events.isLive(invite) || Safety.blocked(invite.pk)) return toast("A valid live invitation is required.");
+    }
     const w = Lounge.worldId || "rooftop";
     const key = kind === "house" ? "house-" + String(code).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12) : kind === "event" ? "event-" + code : kind === "code" ? "code-" + String(code).toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 16) : "world-" + w;
     if (this.room && this.roomKey === key) return;
@@ -11175,21 +11182,36 @@ const Party = {
     try{ room = TUNet.joinRoom({appId: NET.appId, relayConfig: {urls: NET.relays}}, key); }
     catch(e){ toast("The party couldn't connect right now.", 5000); return; }
     this.room = room; this.roomKey = key; this.kind = kind; this.eventId = kind === "event" ? code : null;
+    if(this.eventId?.startsWith("private-")){
+      const end=Events.privateEvents.get(code).end;
+      setTimeout(()=>{if(this.room===room){ this.leave(); toast("Private event ended."); }}, Math.max(0,end-Date.now()));
+    }
     const A = {};
     for (const n of ["hello", "pose", "chat", "react", "music", "mod", "link", "screen", "karaoke", "avatar", "trivia", "house"]) A[n] = room.makeAction(n);
-    A.house.onMessage = (d, ctx) => { try{ Home.onHouse(ctx.peerId, d); }catch(e){ console.warn(e); } };
-    A.trivia.onMessage = (d, ctx) => { try{ TriviaLive.onMsg(ctx.peerId, d); }catch(e){ console.warn(e); } };
-    A.avatar.onMessage = (d, ctx) => { try{ this.onAvatarBlob(ctx.peerId, d); }catch(e){ console.warn(e); } };
-    A.karaoke.onMessage = (d, ctx) => { try{ Karaoke.onMsg(ctx.peerId, d); }catch(e){ console.warn(e); } };
-    A.screen.onMessage = (d, ctx) => { const p = this.peers[ctx.peerId]; if (p) Screens.onMsg(p, d); };
-    A.mod.onMessage = (d, ctx) => this.onMod(ctx.peerId, d);
-    A.link.onMessage = (d, ctx) => this.onLink(ctx.peerId, d);
+    const handlers = {};
+    handlers.house = (d, ctx) => { try{ Home.onHouse(ctx.peerId, d); }catch(e){ console.warn(e); } };
+    handlers.trivia = (d, ctx) => { try{ TriviaLive.onMsg(ctx.peerId, d); }catch(e){ console.warn(e); } };
+    handlers.avatar = (d, ctx) => { try{ this.onAvatarBlob(ctx.peerId, d); }catch(e){ console.warn(e); } };
+    handlers.karaoke = (d, ctx) => { try{ Karaoke.onMsg(ctx.peerId, d); }catch(e){ console.warn(e); } };
+    handlers.screen = (d, ctx) => { const p = this.peers[ctx.peerId]; if (p) Screens.onMsg(p, d); };
+    handlers.mod = (d, ctx) => this.onMod(ctx.peerId, d);
+    handlers.link = (d, ctx) => this.onLink(ctx.peerId, d);
     this.act = A;
-    A.hello.onMessage = (d, ctx) => this.onHello(ctx.peerId, d);
-    A.pose.onMessage = (d, ctx) => this.onPose(ctx.peerId, d);
-    A.chat.onMessage = (d, ctx) => this.onChat(ctx.peerId, d);
-    A.react.onMessage = (d, ctx) => this.onReact(ctx.peerId, d);
-    A.music.onMessage = (d, ctx) => this.onMusic(ctx.peerId, d);
+    handlers.hello = (d, ctx) => this.onHello(ctx.peerId, d);
+    handlers.pose = (d, ctx) => this.onPose(ctx.peerId, d);
+    handlers.chat = (d, ctx) => this.onChat(ctx.peerId, d);
+    handlers.react = (d, ctx) => this.onReact(ctx.peerId, d);
+    handlers.music = (d, ctx) => this.onMusic(ctx.peerId, d);
+    for (const [name,action] of Object.entries(A)){
+      const receive = handlers[name];
+      action.onMessage = (data,ctx) => {
+        if (this.room !== room) return;
+        const p = this.peers[ctx.peerId];
+        if (name !== "hello" && (!p?.hello || (name !== "mod" && this.hidden.has(this.hideKey(p))))) return;
+        if (p?.chatMuted && ["chat","react","link","music","screen"].includes(name)) return;
+        return receive(data,ctx);
+      };
+    }
     room.onPeerJoin = id => {
       A.hello.send(this.myHello(), {target: id});
       if (this.dj && S.current && !S.current.local) A.music.send(this.stationMsg(S.current), {target: id});
@@ -11202,8 +11224,8 @@ const Party = {
       try{ Home.housePeer(id); }catch(e){}
       this.sysMsg("Someone joined the party");
     };
-    room.onPeerLeave = id => { const p = this.peers[id]; if (p) this.sysMsg(`${p.profile.name} left`); this.dropPeer(id); try{ Karaoke.peerLeft(id); }catch(e){} try{ TriviaLive.peerLeft(id); }catch(e){} };
-    room.onPeerStream = (stream, id, meta) => this.onStream(id, stream, meta);
+    room.onPeerLeave = id => { const p = this.peers[id]; if (p?.hello && !this.hidden.has(this.hideKey(p))) this.sysMsg(`${p.profile.name} left`); this.dropPeer(id); try{ Karaoke.peerLeft(id); }catch(e){} try{ TriviaLive.peerLeft(id); }catch(e){} };
+    room.onPeerStream = (stream, id, meta) => { if(this.room===room) this.onStream(id, stream, meta); };
     A.hello.send(this.myHello());
     if (kind === "event"){ const ev = Events.byId(code); if (ev && ev.pk === Events.myKey()) this.setDJ(true, true); }
     Lounge.spawnInParty();
@@ -11216,6 +11238,7 @@ const Party = {
     try{ Home.onPartyLeave(this.roomKey); }catch(e){}
     try{ this.room.leave(); }catch(e){}
     for (const id of Object.keys(this.peers)) this.dropPeer(id);
+    $("#chatLog").replaceChildren(); this.chatBurst = {};
     this.room = null; this.roomKey = ""; this.act = null; this.eventId = null;
     if (this.mic){ this.mic.getTracks().forEach(t => t.stop()); this.mic = null; }
     if (typeof Booth !== "undefined" && Booth.live){ Booth.live = false; Booth.ui(); }
@@ -11250,6 +11273,7 @@ const Party = {
     const p = this.peer(id), prof = Profile.clean(d);
     let pk = "";
     try{ const a = d && d.auth; if (a && a.kind === 22242 && a.content === this.roomKey + "|" + id && Math.abs(a.created_at - Date.now()/1000) < 900 && TUNet.verifyEvent(a)) pk = a.pubkey; }catch(e){}
+    if (!pk || (p.hello && p.profile.pk !== pk)) return;
     prof.pk = pk;
     p.role = !pk ? "guest" : VIP.OWNERS.includes(pk) ? "owner" : (VIP.checkPass(d && d.pass, pk) || {}).role || VIP.roleOf(pk);
     prof.outfit = Outfit.clean(d && d.outfit, p.role !== "guest");
@@ -11261,7 +11285,9 @@ const Party = {
     }
     const changed = JSON.stringify(prof) !== JSON.stringify(p.profile);
     const first = !p.hello; p.hello = true; p.profile = prof;
+    if (this.hidden.has(pk)){delete p.pendingStream; return;}
     if (changed || !p.slot) this.buildAvatar(p);
+    if (p.pendingStream){ const [stream,meta] = p.pendingStream; delete p.pendingStream; this.onStream(id,stream,meta); }
     if (first){ this.sysMsg(`${prof.name} is here`); if (!d.reply) this.act.hello.send(Object.assign(this.myHello(), {reply: true}), {target: id}); try{ Home.onGuestHello(id, p); }catch(e){ console.warn(e); } }
     this.ui();
   },
@@ -11277,7 +11303,8 @@ const Party = {
     const t = String(d && d.t || "").replace(/[\u0000-\u001f]/g, "").slice(0, 200).trim(); if (!t) return;
     const p = this.peer(id); if (this.hidden.has(this.hideKey(p)) || p.chatMuted) return;
     if (!this.rate(p)) return;
-    this.addChat(p.profile.name, t); this.bubble(p, t);
+    if (!Safety.chatAllowed(p,t) || Safety.opt("noChat") || (Safety.opt("friendsChat") && !Social.follows.has(p.profile.pk))) return;
+    this.addChat(p.profile.name, t, p); this.bubble(p, t);
   },
   onReact(id, d){
     const e = String(d && d.e || ""); if (!["🔥", "❤️", "😂", "🎉", "👏", "🙌"].includes(e)) return;
@@ -11355,10 +11382,12 @@ const Party = {
   },
   onLink(id, d){
     const p = this.peers[id]; if (!p || !d || !this.rate(p) || this.hidden.has(this.hideKey(p))) return;
+    if (p.chatMuted || Safety.opt("noChat") || (Safety.opt("friendsChat") && !Social.follows.has(p.profile.pk))) return;
     const info = Links.parse(d.url); if (!info) return;
     const log = $("#chatLog"), el = document.createElement("p");
     el.innerHTML = `<b>${esc(p.profile.name)}</b> shared ${esc(info.svc)} <button class="card" type="button">▶ Play</button>`;
     el.querySelector("button").addEventListener("click", () => Links.play(info, {from: p.profile.name, at: info.svc === "YouTube" ? d.at : 0}));
+    Safety.chatTools(el,p,"Shared link",String(d.url));
     log.appendChild(el); log.scrollTop = log.scrollHeight;
     // VIPs and DJs can start a watch-together for everyone who follows them
     if (p.role !== "guest" && this.follow && (p.profile.dj || info.svc === "YouTube")) Links.play(info, {from: p.profile.name, at: info.svc === "YouTube" ? +d.at || 0 : 0});
@@ -11367,6 +11396,7 @@ const Party = {
   modAct(id, act){
     if (!VIP.can("moderate") || !this.act) return;
     const p = this.peers[id]; if (!p) return;
+    Safety.clearChat(p.profile.pk);
     this.act.mod.send({act, target: id, pk: p.profile.pk || "", did: p.did || ""});
     if (act === "kick"){ this.banned = this.banned || new Set(); if (p.profile.pk) this.banned.add(p.profile.pk); this.addBan(p.profile.pk, p.did); this.dropPeer(id); }
     else { p.muted = true; if (p.audio) p.audio.muted = true; p.chatMuted = true; }
@@ -11374,7 +11404,13 @@ const Party = {
     toast(act === "kick" ? `${p.profile.name} was removed from the party.` : `${p.profile.name} is muted for everyone.`);
   },
   onMod(id, d){
-    const m = this.peers[id]; if (!m || !["mod", "owner"].includes(m.role) || !d) return;
+    const m = this.peers[id];
+    if (!m?.hello || !["mute","kick"].includes(d?.act)) return;
+    const host = this.kind==="event" && m.role==="pro" && Events.byId(this.eventId)?.pk===m.profile.pk;
+    if (!host && !["mod","owner"].includes(m.role)) return;
+    if (d.pk !== (d.target===TUNet.selfId ? Events.myKey() : this.peers[d.target]?.profile.pk)) return;
+    if (d.target === TUNet.selfId ? VIP.myRole()==="owner" : this.peers[d.target]?.role==="owner") return;
+    Safety.clearChat(d.pk);
     if (d.target === TUNet.selfId){
       if (d.act === "kick"){ store.set("ban:" + this.roomKey, Date.now() + 60*60e3); toast("A moderator removed you from this party.", 6000); this.leave(); }
       else { if (this.mic) this.toggleMic(); this.mutedByMod = true; toast("A moderator muted you."); }
@@ -11475,6 +11511,8 @@ const Party = {
   /* --- outgoing --- */
   sendChat(text){
     text = text.trim().slice(0, 200); if (!text) return;
+    if(this.mutedByMod || Safety.opt("noChat")) return toast("Chat is muted.");
+    if(!Safety.chatAllowed(this.chatBurst ||= {},text)) return toast("Message held. Avoid offensive language, repeated messages and rapid posting.");
     this.addChat(Profile.ensure().name + " (you)", text);
     if (this.act) this.act.chat.send({t: text});
   },
@@ -11498,6 +11536,8 @@ const Party = {
   },
   onStream(id, stream, meta){
     const p = this.peer(id), kind = meta && meta.kind;
+    if (!p.hello){ p.pendingStream = [stream,meta]; return; }
+    if (this.hidden.has(this.hideKey(p)) || p.chatMuted) return;
     if (kind === "dj"){
       if (p.role === "guest") return;
       p.djLive = true;
@@ -11506,7 +11546,7 @@ const Party = {
       this.djFrom = id; toast(`🎧 ${p.profile.name} is live from the DJ booth!`); this.sysMsg(`🎧 ${p.profile.name} is live from the DJ booth`);
       return;
     }
-    if (kind === "video"){ if (p.role !== "guest") Lounge.playVideoStream(stream, p.profile.name); return; }
+    if (kind === "video"){ if (p.role !== "guest"){ p.videoStream=stream; Lounge.playVideoStream(stream, p.profile.name); } return; }
     if (kind === "screen"){ Screens.onStream(p, stream, meta); return; }
     if (!p.audio){ p.audio = document.createElement("audio"); p.audio.autoplay = true; p.audio.playsInline = true; document.body.appendChild(p.audio); }
     p.audio.srcObject = stream; p.audio.muted = !!p.muted; p.audio.play().catch(() => {});
@@ -11524,7 +11564,7 @@ const Party = {
     const L = Lounge, lis = L.listener, run = !!(lis && lis.context.state === "running");
     for (const p of Object.values(this.peers)){
       if (!p.audio || !p.audio.srcObject) continue;
-      const off = !!p.muted || this.hidden.has(this.hideKey(p)) || (Safety.opt("friendsVoice") && !Social.follows.has(p.profile.pk)), sl = p.slot, h = p.profile.height || 1;
+      const off = p.chatMuted || !!p.muted || this.hidden.has(this.hideKey(p)) || (Safety.opt("friendsVoice") && !Social.follows.has(p.profile.pk)), sl = p.slot, h = p.profile.height || 1;
       const spatial = run && p.voice && sl && sl.group.parent;
       if (p.voice && sl && p.voice.parent !== sl.group){ sl.group.add(p.voice); p.voice.position.set(0, 1.6*h, 0); }
       if (p.voice) p.voice.setVolume(spatial && !off ? 1.4 : 0);
@@ -11581,15 +11621,15 @@ const Party = {
   },
 
   /* --- screens --- */
-  addChat(name, text){
+  addChat(name, text, sender){
     const log = $("#chatLog"), el = document.createElement("p");
-    el.innerHTML = `<b>${esc(name)}</b> ${esc(text)}`; log.appendChild(el);
+    el.innerHTML = `<b>${esc(name)}</b> ${esc(text)}`; if(sender) Safety.chatTools(el,sender,"Chat",text); log.appendChild(el);
     while (log.children.length > 80) log.firstChild.remove();
     log.scrollTop = log.scrollHeight;
     if ($("#chatBox").hidden){ this.unread = (this.unread || 0) + 1; this.ui(); }
   },
   sysMsg(t){ const log = $("#chatLog"); if (!log) return; const el = document.createElement("p"); el.className = "sys"; el.textContent = t; log.appendChild(el); log.scrollTop = log.scrollHeight; },
-  count(){ return Object.values(this.peers).filter(p => p.hello).length; },
+  count(){ return Object.values(this.peers).filter(p => p.hello && !Safety.blocked(p.profile.pk)).length; },
   ui(){
     const inP = !!this.room, n = this.count();
     const b = $("#btnParty"); if (!b) return;
@@ -11611,7 +11651,7 @@ const Party = {
     $("#partyStatus").textContent = inP ? `${this.count() + 1} people in this party.` : "Hang out with other Turn Up Music listeners: see each other's avatars, chat, dance, talk on the mic and listen together.";
     const me = Profile.ensure();
     const row = (pr, id, you) => `<button class="person-row" type="button" ${id ? `data-peer="${esc(id)}"` : "data-me"}><span class="av" style="${avThumbStyle(pr.avatar, 36)}"></span><span><b>${esc(pr.name)}${you ? " (you)" : ""}${pr.dj ? " 🎧" : ""}</b><span>${esc(pr.bio || pr.genre || "")}</span></span></button>`;
-    $("#peopleList").innerHTML = row(Object.assign({}, me, {dj: this.dj}), null, true) + Object.values(this.peers).filter(p => p.hello).map(p => row(p.profile, p.id)).join("");
+    $("#peopleList").innerHTML = row(Object.assign({}, me, {dj: this.dj}), null, true) + Object.values(this.peers).filter(p => p.hello && !Safety.blocked(p.profile.pk)).map(p => row(p.profile, p.id)).join("");
     $("#partyFollow").checked = this.follow;
   },
   showProfile(id){
@@ -11642,7 +11682,7 @@ const Party = {
       else if (b.dataset.pc === "report"){ $("#peerDlg").close(); Safety.report(p.profile.pk, null, p.profile.name); }
       else { this.modAct(this.cardId, b.dataset.pc); $("#peerDlg").close(); } });
     $("#peerMute").addEventListener("click", () => { const p = this.peers[this.cardId]; if (!p) return; p.muted = !p.muted; if (p.audio) p.audio.muted = p.muted; $("#peerMute").textContent = p.muted ? "Unmute" : "Mute"; });
-    $("#peerHide").addEventListener("click", () => { const p = this.peers[this.cardId]; if (!p) return; this.hidden.add(this.hideKey(p)); store.set("hiddenGuests", [...this.hidden].slice(-200)); if (p.audio) p.audio.muted = true; $("#peerDlg").close(); toast(`${p.profile.name} is hidden. You won't see their avatar or messages.`); });
+    $("#peerHide").addEventListener("click", () => { const p = this.peers[this.cardId]; if (!p) return; Safety.block(this.hideKey(p)); $("#peerDlg").close(); toast("Player blocked. Manage blocks in Safety."); });
     $("#btnMe").addEventListener("click", () => Profile.open());
     $("#btnStopVideo").addEventListener("click", () => Lounge.stopVideo());
     $("#emoteBar").addEventListener("click", e => {
@@ -11900,9 +11940,51 @@ const Events = {
     if (weeks === 0 && t.getTime() + 4*3600e3 < ny.getTime()) t.setDate(t.getDate() + 7);
     return t.getTime() + off;
   },
+  privateEvents:new Map(),
+  decodeInvite(token){
+    if(!/^[a-zA-Z0-9_-]{1,12000}$/.test(token)) throw Error("Invalid invite");
+    const signed=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));
+    if(signed.kind!==30078 || !TUNet.verifyEvent(signed)) throw Error("Invalid signature");
+    const e=JSON.parse(signed.content);
+    if(e.scope!=="turnup-invite-v1" || !/^[a-f0-9]{48}$/.test(e.nonce) ||
+       !Number.isSafeInteger(e.start)||!Number.isSafeInteger(e.end)||e.end<=Date.now()||
+       e.end<=e.start||e.end-e.start>12*3600e3 || !Lounge.WORLDS.some(w=>w.id===e.world)) throw Error("Expired or invalid");
+    return {id:"private-"+signed.id,pk:signed.pubkey,token,private:true,featured:false,
+      title:String(e.title).slice(0,70),host:String(e.host).slice(0,24),desc:String(e.desc).slice(0,400),
+      start:e.start,end:e.end,world:e.world,station:e.station?Party.stationFrom(e.station):null};
+  },
+  rememberInvite(token){
+    const e=this.decodeInvite(token);
+    if(Safety.blocked(e.pk)) throw Error("Blocked");
+    for(const [k,v] of this.privateEvents) if(v.end<=Date.now()) this.privateEvents.delete(k);
+    this.privateEvents.set(e.id,e);
+    store.set("inviteSecretLinks",[...this.privateEvents.values()].map(v=>v.token));
+    return e;
+  },
+  makeInvite(e){
+    this.myKey();
+    const nonce=Array.from(crypto.getRandomValues(new Uint8Array(24)),v=>v.toString(16).padStart(2,"0")).join("");
+    const signed=TUNet.finalizeEvent({kind:30078,created_at:Math.floor(Date.now()/1000),tags:[],content:JSON.stringify({...e,scope:"turnup-invite-v1",nonce})},this.sk());
+    const token=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(signed)))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+    return this.rememberInvite(token);
+  },
+  accept(token){
+    try{
+      if(!Age.adult()){this.pendingInvite=token; Age.ok("Live events"); return;}
+      const e=this.rememberInvite(token);
+      history.replaceState(null,"",location.pathname+location.search);
+      this.hiddenEv.delete(e.id); this.hl=e.id; this.open();
+      document.querySelector('#evList [data-ev="'+e.id+'"]')?.scrollIntoView({block:"center"});
+    }catch(err){toast("This invitation is invalid, blocked or expired.",5000);}
+  },
+  async copyInvite(e){
+    const url=location.origin+location.pathname+"#invite="+e.token;
+    try{await navigator.clipboard.writeText(url);toast("Invitation copied. Share it privately.");}
+    catch(err){prompt("Copy your private invitation",url);}
+  },
   all(){
     const now = Date.now();
-    return [...this.featured(), ...this.list].filter(e => e.end > now && !this.hiddenEv.has(e.id)).sort((a, b) => a.start - b.start);
+    return [...this.featured(), ...this.list,...this.privateEvents.values()].filter(e => !Safety.blocked(e.pk) && e.end > now && !this.hiddenEv.has(e.id)).sort((a, b) => a.start - b.start);
   },
   byId(id){ return this.all().find(e => e.id === id) || this.list.find(e => e.id === id); },
   // the host makes flyers for their own events; the owner and moderators can for the featured shows too
@@ -11924,7 +12006,7 @@ const Events = {
       if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 12*3600e3 || start > now + 120*864e5 || end < now) return null;
       const world = tag("world"); let station = null; try{ station = Party.stationFrom(JSON.parse(tag("station") || "null")); }catch(e){}
       if (!VIP.can("host", ev.pubkey)) return null;      // only VIP members and up can host events
-      return {id: "n-" + ev.pubkey.slice(0, 16) + "-" + String(tag("d") || "").slice(0, 40), d: tag("d"), title: String(tag("title") || "Untitled event").slice(0, 70), desc: String(ev.content || "").slice(0, 400), start, end,
+      return {postId:ev.id,id: "n-" + ev.pubkey.slice(0, 16) + "-" + String(tag("d") || "").slice(0, 40), d: tag("d"), title: String(tag("title") || "Untitled event").slice(0, 70), desc: String(ev.content || "").slice(0, 400), start, end,
         world: Lounge.WORLDS.some(w => w.id === world) ? world : "rooftop", station, host: String(tag("host") || "A guest").slice(0, 24), pk: ev.pubkey, featured: NET.hostKeys.includes(ev.pubkey) || VIP.OWNERS.includes(ev.pubkey) || VIP.can("featured", ev.pubkey)};
     }catch(e){ return null; }
   },
@@ -11948,6 +12030,7 @@ const Events = {
     this.render(); this.banner();
   },
   async publish(e){
+    if(e.private || e.token) throw Error("Private event");
     const ev = TUNet.finalizeEvent({kind: this.KIND, created_at: Math.floor(Date.now()/1000), content: e.desc, tags: [
       ["d", e.d], ["title", e.title], ["start", String(Math.floor(e.start/1000))], ["end", String(Math.floor(e.end/1000))], ["start_tzid", Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"],
       ["location", "Turn Up Music · " + this.worldName(e.world)], ["t", this.TAG], ["world", e.world], ["station", JSON.stringify(e.station)], ["host", e.host]]}, this.sk());
@@ -11957,7 +12040,7 @@ const Events = {
   async rsvp(e){
     if (this.going.has(e.id)){ this.going.delete(e.id); store.set("going", [...this.going]); this.render(); return; }
     this.going.add(e.id); store.set("going", [...this.going]); this.render();
-    if (e.pk && window.TUNet){
+    if (!e.private && e.pk && window.TUNet){
       try{ const ev = TUNet.finalizeEvent({kind: this.RSVP, created_at: Math.floor(Date.now()/1000), content: "", tags: [["a", `${this.KIND}:${e.pk}:${e.d}`], ["d", "rsvp-" + e.d], ["status", "accepted"], ["p", e.pk]]}, this.sk());
         await Promise.any(this.pool().publish(NET.relays, ev)); }catch(err){}
     }
@@ -11971,6 +12054,7 @@ const Events = {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   },
   join(e){
+    if (Safety.blocked(e.pk) || (e.private && !this.isLive(e))) return toast("This event is unavailable.");
     if (!Age.ok("Live events")) return;
     $("#eventsDlg").open && $("#eventsDlg").close();
     const go = () => {
@@ -11994,10 +12078,10 @@ const Events = {
     box.innerHTML = evs.map(e => {
       const live = this.isLive(e), n = (this.rsvps[`${this.KIND}:${e.pk}:${e.d}`] || 0) + (this.going.has(e.id) && e.pk !== this.myKey() ? 0 : 0);
       return `<div class="evcard${live ? " live" : ""}${this.hl === e.id ? " hl" : ""}" data-ev="${esc(e.id)}">
-        <div class="when">${esc(this.fmt(e))}</div><h4>${esc(e.title)}</h4>
+        <div class="when">${e.private?"🔒 Invite only · ":""}${esc(this.fmt(e))}</div><h4>${esc(e.title)}</h4>
         <div class="tags">${e.featured ? `<span class="feat">Featured</span>` : ""}<span>${esc(this.worldName(e.world))}</span>${e.station ? `<span>♫ ${esc(e.station.name)}</span>` : ""}<span>Host: ${esc(e.host)}${e.pk && e.pk === this.myKey() ? " (you)" : ""}</span>${n ? `<span>${n} going</span>` : ""}</div>
         ${e.desc ? `<p>${esc(e.desc)}</p>` : ""}
-        <div class="btnrow">${live ? `<button class="primary" data-act="join" type="button">Join now</button>` : `<button class="ghost" data-act="rsvp" type="button">${this.going.has(e.id) ? "✓ Going" : "I'm going"}</button>`}<button class="ghost" data-act="ics" type="button">Add to calendar</button>${this.canFlyer(e) ? `<button class="ghost" data-act="flyer" type="button">🎨 Flyer &amp; invites</button>` : ""}${e.featured && !e.pk ? "" : `<button class="ghost" data-act="hide" type="button">Hide</button>`}</div>
+        <div class="btnrow">${live ? `<button class="primary" data-act="join" type="button">Join now</button>` : `<button class="ghost" data-act="rsvp" type="button">${this.going.has(e.id) ? "✓ Going" : "I'm going"}</button>`}<button class="ghost" data-act="ics" type="button">Add to calendar</button>${e.pk && e.pk!==this.myKey()?`<button class="ghost" data-act="report" type="button">Report event</button>`:""}${e.private && e.pk===this.myKey()?`<button class="ghost" data-act="invite" type="button">Copy invite</button>`:""}${!e.private && this.canFlyer(e) ? `<button class="ghost" data-act="flyer" type="button">🎨 Flyer &amp; invites</button>` : ""}${e.featured && !e.pk ? "" : `<button class="ghost" data-act="hide" type="button">Hide</button>`}</div>
       </div>`; }).join("");
   },
   banner(){
@@ -12032,6 +12116,15 @@ const Events = {
     if (!Number.isFinite(start) || end < Date.now()){ toast("Pick a time that hasn't passed yet."); return; }
     const st = allStations()[+$("#evStation").value];
     const e = {d: "tu-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title, desc: $("#evDesc").value.trim(), start, end, world: $("#evWorld").value, station: st ? Party.stationMsg(st) : null, host: Profile.ensure().name};
+    if(!VIP.can("host")) return toast("Hosting requires VIP.");
+    if($("#evPrivate").checked){
+      try{
+        const made=this.makeInvite(e);
+        this.hl=made.id; $("#evForm").reset(); this.privacyUI(); this.tab("list"); this.render(); this.banner();
+        await this.copyInvite(made);
+      }catch(err){toast("Could not create the invitation. Nothing was published.");}
+      return;
+    }
     $("#evPublish").disabled = true; $("#evPublish").textContent = "Publishing…";
     try{
       await this.publish(e);
@@ -12043,7 +12136,13 @@ const Events = {
     }catch(err){ toast("Couldn't publish right now. Check your connection and try again.", 5000); }
     $("#evPublish").disabled = false; $("#evPublish").textContent = "Publish event";
   },
+  privacyUI(){
+    const closed=$("#evPrivate").checked;
+    $("#evPublish").textContent=closed?"Create & copy invite":"Publish event";
+    $("#evFlyer").hidden=closed;
+  },
   bindUI(){
+    $("#evPrivate").addEventListener("change",()=>this.privacyUI());
     $("#evTabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) this.tab(b.dataset.t); });
     $("#evClose").addEventListener("click", () => $("#eventsDlg").close());
     $("#evForm").addEventListener("submit", e => { e.preventDefault(); this.submit(); });
@@ -12055,7 +12154,9 @@ const Events = {
     $("#evList").addEventListener("click", e => {
       const b = e.target.closest("button[data-act]"), card = e.target.closest("[data-ev]"); if (!b || !card) return;
       const ev = this.byId(card.dataset.ev); if (!ev) return;
-      if (b.dataset.act === "join") this.join(ev);
+      if (b.dataset.act === "invite" && ev.private && ev.pk===this.myKey()) this.copyInvite(ev);
+      else if(b.dataset.act==="report") Safety.report(ev.pk,ev.postId,ev.host,"Event",ev.title);
+      else if (b.dataset.act === "join") this.join(ev);
       else if (b.dataset.act === "rsvp") this.rsvp(ev);
       else if (b.dataset.act === "ics") this.ics(ev);
       else if (b.dataset.act === "flyer") Flyer.open(ev);
@@ -13065,7 +13166,7 @@ const Social = {
         ${img && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(img) ? `<img class="pic" src="${img}" alt="Photo from ${esc(a.name)}" loading="lazy">` : ""}
         ${li ? `<button class="ghost tiny" data-act="play" data-link="${esc(li.url)}" type="button">▶ Play on ${esc(li.svc)}</button>` : ""}
         <div class="acts"><button type="button" data-act="like" class="${this.mineLiked.has(ev.id) ? "on" : ""}">❤️ ${(this.likes[ev.id] || 0)}</button><button type="button" data-act="reply">💬 ${reps.length}</button><button type="button" data-act="share">↗ Share</button>${VIP.can("moderate") ? `<button type="button" data-act="hide">Hide (mod)</button>` : ""}</div>
-        <div class="replies" ${this.openReplies === ev.id ? "" : "hidden"}>${reps.filter(r => !VIP.hides.has(r.id)).map(r => `<p><b>${esc(this.author(r).name)}</b> ${this.linkify(r.content)}</p>`).join("")}<form data-reply="${ev.id}" class="row2"><input class="field tiny" maxlength="200" placeholder="Reply…"><button class="ghost tiny" type="submit">Send</button></form></div>
+        <div class="replies" ${this.openReplies === ev.id ? "" : "hidden"}>${reps.filter(r => !VIP.hides.has(r.id) && !Safety.blocked(r.pubkey)).map(r => `<p><b>${esc(this.author(r).name)}</b> ${this.linkify(r.content)} ${r.pubkey===Events.myKey()?"":`<button type="button" class="ghost tiny" data-report-reply="${r.id}" data-author="${r.pubkey}">Report reply</button>`}</p>`).join("")}<form data-reply="${ev.id}" class="row2"><input class="field tiny" maxlength="200" placeholder="Reply…"><button class="ghost tiny" type="submit">Send</button></form></div>
       </div>`;
     }).join("");
   },
@@ -13308,7 +13409,7 @@ Object.assign(Social, {
         ${img && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(img) ? `<img class="pic${Safety.opt("blurPhotos") && ev.pubkey !== me && !this.follows.has(ev.pubkey) ? " blur" : ""}" src="${img}" alt="Photo from ${esc(a.name)}" loading="lazy" title="Tap to show">` : ""}
         ${li ? `<button class="ghost tiny" data-act="play" data-link="${esc(li.url)}" type="button">▶ Play on ${esc(li.svc)}</button>` : ""}
         <div class="acts"><button type="button" data-act="like" class="${this.mineLiked.has(ev.id) ? "on" : ""}">❤️ ${(this.likes[ev.id] || 0)}</button><button type="button" data-act="reply">💬 ${reps.length}</button><button type="button" data-act="share">↗ Share</button>${ev.pubkey !== me ? `<button type="button" data-act="report" aria-label="Report">🚩</button>` : ""}${VIP.can("moderate") ? `<button type="button" data-act="hide">Hide (mod)</button>` : ""}</div>
-        <div class="replies" ${this.openReplies === ev.id ? "" : "hidden"}>${reps.filter(r => !VIP.hides.has(r.id) && !Safety.blocked(r.pubkey)).map(r => `<p><button class="linkbtn" type="button" data-user="${r.pubkey}"><b>${esc(this.who(r.pubkey, r).name)}</b></button> ${this.linkify(r.content)}</p>`).join("")}<form data-reply="${ev.id}" class="row2"><input class="field tiny" maxlength="200" placeholder="Reply…"><button class="ghost tiny" type="submit">Send</button></form></div>
+        <div class="replies" ${this.openReplies === ev.id ? "" : "hidden"}>${reps.filter(r => !VIP.hides.has(r.id) && !Safety.blocked(r.pubkey)).map(r => `<p><button class="linkbtn" type="button" data-user="${r.pubkey}"><b>${esc(this.who(r.pubkey, r).name)}</b></button> ${this.linkify(r.content)} ${r.pubkey===Events.myKey()?"":`<button type="button" class="ghost tiny" data-report-reply="${r.id}" data-author="${r.pubkey}">Report reply</button>`}</p>`).join("")}<form data-reply="${ev.id}" class="row2"><input class="field tiny" maxlength="200" placeholder="Reply…"><button class="ghost tiny" type="submit">Send</button></form></div>
       </div>`;
   },
   personRow(k, sub){ const f = this.who(k); return `<button type="button" class="soc-person" data-user="${k}"><span class="av" style="${avThumbStyle(f.avatar, 34)}"></span><span><b>${esc(f.name)}</b>${f.x && f.x.mood ? `<br><span class="hint">“${esc(f.x.mood)}”</span>` : sub ? `<br><span class="hint">${esc(sub)}</span>` : ""}</span>${this.follows.has(k) ? `<span class="pill">Following</span>` : ""}</button>`; },
@@ -13531,30 +13632,84 @@ const Safety = {
   REASONS: {harassment: "Harassment or bullying", hate: "Hate speech or symbols", sexual: "Sexual or nude content", underage: "This person may be under 18", spam: "Spam, scam or fake account", violence: "Threats or violence", selfharm: "Self-harm or someone in danger", other: "Something else"},
   opts(){ return Object.assign({friendsVoice: false, blurPhotos: true, wallFriends: false}, store.get("safety", {})); },
   opt(k){ return !!this.opts()[k]; },
-  setOpt(k, v){ const o = this.opts(); o[k] = !!v; store.set("safety", o); },
+  setOpt(k, v){
+    const o=this.opts(); o[k]=!!v; store.set("safety",o);
+    if(v && (k==="noChat" || k==="friendsChat")) for(const el of document.querySelectorAll("#chatLog [data-author]")){
+      if(k==="noChat" || !Social.follows.has(el.dataset.author)) el.remove();
+    }
+  },
   blocked(pk){ return !!pk && typeof Party !== "undefined" && Party.hidden.has(pk); },
-  block(pk, on = true){ if (!pk) return; if (on) Party.hidden.add(pk); else Party.hidden.delete(pk); store.set("hiddenGuests", [...Party.hidden].slice(-200)); },
+  chatAllowed(sender,text){
+    const now=Date.now(), clean=text.normalize("NFKC").toLowerCase().replace(/[\u200b-\u200f\ufeff]/g,"").replace(/\s+/g," ").trim();
+    if (!clean || /\b(?:fuck(?:ing|er)?|bitch|asshole|faggot|nigg(?:er|a)|kill yourself|kys)\b/i.test(clean)) return false;
+    sender.times=(sender.times||[]).filter(t=>now-t<6000);
+    if(sender.times.length>=4 || (sender.lastText===clean && now-sender.lastTextAt<10000)) return false;
+    sender.times.push(now); sender.lastText=clean; sender.lastTextAt=now; return true;
+  },
+  clearChat(pk){
+    if(pk) for(const el of document.querySelectorAll("#chatLog [data-author]")) if(el.dataset.author===pk) el.remove();
+  },
+  chatTools(el,p,type,text){
+    const pk=p.profile.pk, name=p.profile.name;
+    el.dataset.author=pk;
+    const add=(label,fn)=>{const b=document.createElement("button"); b.type="button"; b.className="card"; b.textContent=label; b.onclick=fn; el.append(" ",b);};
+    add("Report",()=>this.report(pk,null,name,type,text));
+    add("Block",()=>{this.block(pk);toast("Player blocked. Manage blocks in Safety.");});
+    if(VIP.can("moderate") && p.role!=="owner") add("Mute for everyone",()=>{if(Party.peers[p.id]===p) Party.modAct(p.id,"mute");});
+  },
+  block(pk, on = true){ if (!pk) return; if (on) Party.hidden.add(pk); else Party.hidden.delete(pk); store.set("hiddenGuests", [...Party.hidden]);
+    if(on) this.clearChat(pk);
+    for(const p of Object.values(Party.peers)) if(p.profile.pk===pk){
+      if(on){
+        if(p.slot) p.slot.group.visible=false;
+        if(p.audio) p.audio.muted=true;
+        p.voice?.setVolume(0);
+        if(Party.djFrom===p.id) Party.endDJAudio(p);
+        if(p.videoStream && Lounge.remoteVideo?.srcObject===p.videoStream){ Lounge.stopVideo(); Lounge.remoteVideo.srcObject=null; }
+        for(const screen of [...Screens.list]) if(screen.presenterId===p.id){
+          if(screen.remote) Screens.close(screen,true); else Screens.stop(screen);
+        }
+        delete p.pendingStream;
+      }
+    }
+    if(Party.room) Party.ui(); Events.render(); Events.banner();
+  },
   /* the first time you join a live party: what to expect and how to stay safe */
   advisory(go){
     if (store.get("partyAdvisory", false)) return go();
     this.after = go; $("#advDlg").showModal();
   },
   /* reporting a person or a post; moderators see the reports */
-  report(pk, eventId, name){
+  report(pk, eventId, name, type=eventId?"Post":"Player", preview=""){
     if (!Age.ok("Reporting")) return;
-    this.rep = {pk, eventId}; $("#repWho").textContent = name || "this person";
+    if(!/^[0-9a-f]{64}$/.test(pk)) return toast("Could not verify this player.");
+    $("#repStatus").textContent="";
+    $("#repContext").textContent=preview ? "Local preview only · "+preview.slice(0,200) : "";
+    this.rep = {pk, eventId, type, preview}; $("#repWho").textContent = name || "this person";
     $("#repReasons").innerHTML = Object.entries(this.REASONS).map(([k, l], i) => `<label><input type="radio" name="rep" value="${k}"${i ? "" : " checked"}> ${esc(l)}</label>`).join("");
     $("#repNote").value = ""; $("#repBlock").checked = true; $("#reportDlg").showModal();
   },
   async sendReport(){
     const r = this.rep; if (!r || !r.pk) return; const reason = (document.querySelector("#repReasons input:checked") || {}).value || "other";
+    const send=$("#repSend"), block=$("#repBlock").checked, note=$("#repNote").value.trim().slice(0,400);
+    if(send.disabled) return;
+    send.disabled=true; $("#repStatus").textContent="Sending…";
+    if(block) this.block(r.pk);
     try{
-      const tags = [["p", r.pk, reason], ["t", "turnupmusic"]]; if (r.eventId) tags.push(["e", r.eventId, reason]);
-      const ev = TUNet.finalizeEvent({kind: 1984, created_at: Math.floor(Date.now()/1000), content: $("#repNote").value.trim().slice(0, 400), tags}, Events.sk());
-      await Promise.any(Events.pool().publish(NET.relays, ev));
-    }catch(e){}
-    if ($("#repBlock").checked) this.block(r.pk);
-    $("#reportDlg").close(); toast("Thanks. Moderators will review your report." + ($("#repBlock").checked ? " You won't see or hear this person anymore." : ""), 5000);
+      const tags=[["p",r.pk,reason],["t","turnupmusic"],["type",r.type]];
+      if(r.eventId) tags.push(["e",r.eventId,reason]);
+      if(r.preview){
+        const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(r.preview));
+        tags.push(["x",Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,"0")).join("")]);
+      }
+      const ev=TUNet.finalizeEvent({kind:1984,created_at:Math.floor(Date.now()/1000),content:r.type+(note?" · "+note:""),tags},TUNet.generateSecretKey());
+      await Promise.race([Promise.any(Events.pool().publish(NET.relays,ev)),new Promise((_,fail)=>setTimeout(()=>fail(Error("timeout")),10000))]);
+    }catch(err){
+      if(r===this.rep) $("#repStatus").textContent="Delivery unconfirmed. Check your connection and retry."+(block?" Player blocked locally.":"");
+      return;
+    }finally{send.disabled=false;}
+    if(r!==this.rep) return;
+    $("#reportDlg").close(); toast("Report accepted by a relay for moderator review."+(block?" Player blocked.":""),5000);
     try{ Social.render(); if (Social.view === "page") Social.renderPage(); }catch(e){}
   },
   async open(){
@@ -13562,14 +13717,14 @@ const Safety = {
   },
   async render(){
     const o = this.opts();
-    $("#safOpts").innerHTML = [["friendsVoice", "Only hear voice chat from friends and people I follow"], ["blurPhotos", "Blur photos from people I don't follow (tap to show)"], ["wallFriends", "Only show wall posts from friends on my page"]]
+    $("#safOpts").innerHTML = [["noChat","Turn off party text chat and shared links"], ["friendsChat","Only show party messages from people I follow"], ["friendsVoice", "Only hear voice chat from friends and people I follow"], ["blurPhotos", "Blur photos from people I don't follow (tap to show)"], ["wallFriends", "Only show wall posts from friends on my page"]]
       .map(([k, l]) => `<label class="saf-opt"><input type="checkbox" data-opt="${k}"${o[k] ? " checked" : ""}> ${esc(l)}</label>`).join("");
     const bl = [...Party.hidden].filter(k => /^[0-9a-f]{64}$/.test(k));
     if (bl.length) try{ await Social.loadProfiles(bl.filter(k => !Social.profiles.has(k))); }catch(e){}
     $("#safBlocked").innerHTML = bl.length ? bl.map(k => `<div class="saf-row"><span class="av" style="${avThumbStyle(Social.who(k).avatar, 24)}"></span><b>${esc(Social.who(k).name)}</b><span class="grow"></span><button class="ghost tiny" type="button" data-unblock="${k}">Unblock</button></div>`).join("") : `<p class="hint">You haven't blocked anyone.</p>`;
     const mod = VIP.can("moderate"); $("#safMod").hidden = !mod;
     if (mod){ $("#safReports").innerHTML = `<p class="hint">Loading reports…</p>`;
-      try{ const evs = await Events.pool().querySync(NET.relays, {kinds: [1984], "#t": ["turnupmusic"], limit: 200}, {maxWait: 5000});
+      try{ const evs = (await Events.pool().querySync(NET.relays, {kinds: [1984], "#t": ["turnupmusic"], limit: 200}, {maxWait: 5000})).filter(e=>/^[a-f0-9]{64}$/.test(e.tags.find(t=>t[0]==="p")?.[1]) && e.tags.every(t=>t[0]!=="e" || /^[a-f0-9]{64}$/.test(t[1])));
         const pks = [...new Set(evs.map(e => (e.tags.find(t => t[0] === "p") || [])[1]).filter(Boolean))]; await Social.loadProfiles(pks.filter(k => !Social.profiles.has(k)));
         $("#safReports").innerHTML = evs.length ? evs.sort((a, b) => b.created_at - a.created_at).slice(0, 80).map(e => { const p = e.tags.find(t => t[0] === "p") || [], ev = e.tags.find(t => t[0] === "e");
           return `<div class="saf-row rep"><span><b>${esc(Social.who(p[1]).name)}</b> · ${esc(this.REASONS[p[2]] || p[2] || "")}${e.content ? `<br><span class="hint">“${esc(e.content.slice(0, 140))}”</span>` : ""}<br><span class="hint">${Social.ago(e.created_at)} · reported by ${esc(Social.who(e.pubkey).name)}</span></span><span class="grow"></span><button class="ghost tiny" type="button" data-user="${p[1]}">Page</button>${ev ? `<button class="ghost tiny" type="button" data-hidepost="${ev[1]}">Hide post</button>` : ""}</div>`; }).join("") : `<p class="hint">No reports. 🎉</p>`;
@@ -13593,6 +13748,10 @@ const Safety = {
   }
 };
 Age.bindUI(); Safety.bindUI();
+document.addEventListener("click",e=>{
+  const b=e.target.closest(".replies [data-report-reply]");
+  if(b) Safety.report(b.dataset.author,b.dataset.reportReply,Social.who(b.dataset.author).name,"Reply");
+});
 try{ Closet.bind(); }catch(e){ console.warn("Closet", e); }
 document.addEventListener("click", e => { if (e.target.closest("#btnCloset")) Closet.open(); if (e.target.closest("#btnCruise")) Cruising.open(); if (e.target.closest("#btnMogul")) Mogul.open(); if (e.target.closest("#btnEmpire")) Mogul.empire(); if (e.target.closest("#btnBrawl")) Mogul.brawlHere(); if (e.target.closest("#btnDanceoff")) Mogul.danceHere(); if (e.target.closest("#btnTrivia")) TriviaLive.open(); if (e.target.closest("#btnHome")){ if ($("#stage").hidden || !Lounge.built){ store.set("world", "home"); openStage("lounge"); } else Lounge.chooseWorld("home"); } });
 
@@ -16369,7 +16528,7 @@ const Home = {
   /* ---------- 🎉 House parties: invite people over with a link; they see your house, hear your music and party with you ---------- */
   houseKey(){ return this.party ? "house-" + this.party.code : ""; },
   inHouseRoom(){ return !!(this.party && typeof Party !== "undefined" && Party.room && Party.roomKey === this.houseKey()); },
-  guestCount(){ try{ return this.inHouseRoom() ? Object.values(Party.peers).filter(p => p.hello).length : 0; }catch(e){ return 0; } },
+  guestCount(){ try{ return this.inHouseRoom() ? Object.values(Party.peers).filter(p => p.hello && !Safety.blocked(p.profile.pk)).length : 0; }catch(e){ return 0; } },
   houseLink(code){ return (typeof Flyer !== "undefined" ? Flyer.SITE : "https://turnupmusic.online/") + "#house=" + (code || (this.party ? this.party.code : "")); },
   myName(){ try{ return Profile.ensure().name || "A friend"; }catch(e){ return "A friend"; } },
   houseSend(m, target){ if (!this.inHouseRoom() || !Party.act.house) return; try{ Party.act.house.send(m, target ? {target} : undefined); }catch(e){} },
@@ -18525,7 +18684,7 @@ const Screens = {
     let s = mainId ? this.main() : this.list.find(x => x.id === id);
     if (d.op === "close" || d.op === "stop"){ if (s && !mainId && d.op === "close") this.close(s, true); else if (s){ this.stop(s); if (mainId) Lounge.stopVideo(); else this.placard(s, ""); } return; }
     if (!s){ if (!Array.isArray(d.pos) || !d.pos.every(Number.isFinite)) return; s = this.add({remote: true, id, pos: d.pos, owner: p.id}); if (!s) return; }
-    s.world = String(d.world || Lounge.worldId);
+    s.presenterId=p.id; s.world = String(d.world || Lounge.worldId);
     if (d.kind === "youtube"){ const info = Links.parse(d.url); if (info) this.showYouTube(s, info, {at: +d.at || 0, from: p.profile.name, share: false}); }
     else if (d.kind === "url" && typeof d.url === "string" && /^https:\/\//.test(d.url)){ if (/\.(mp4|webm|mov|m4v)(\?|$)/i.test(d.url)) this.showVideo(s, d.url, {share: false}); else this.showWeb(s, d.url, {share: false}); }
     else if (d.kind === "slide" && typeof d.img === "string" && /^data:image\/jpeg;base64,/.test(d.img) && d.img.length < 2e6){ Outfit.loadImg(d.img).then(img => { s.kind = "photos"; this.showImage(s, img, false); }); }
@@ -18534,6 +18693,7 @@ const Screens = {
     if (p.role === "guest") return;
     let s = meta.id === "main" ? this.main() : this.list.find(x => x.id === "r-" + meta.id);
     if (!s && Array.isArray(meta.pos)) s = this.add({remote: true, id: "r-" + meta.id, pos: meta.pos, owner: p.id});
+    if(s) s.presenterId=p.id;
     if (s) this.showVideo(s, null, {stream, label: `${p.profile.name}'s video`, share: false});
   },
   /* the Screens window */
@@ -19363,7 +19523,7 @@ const VRMenu = {
     if (!this.open) this.toggle(true); else this.draw();
   },
   drawPeople(Y){
-    const P = Party, list = Object.values(P.peers).filter(p => p.hello);
+    const P = Party, list = Object.values(P.peers).filter(p => p.hello && !Safety.blocked(p.profile.pk));
     this.btn("pback", 24, Y, 200, 54, "◀ Back", () => { this.partyView = null; this.page = 0; }, {size: 25});
     this.text(list.length ? `${list.length} ${list.length === 1 ? "person" : "people"} in this party` : "", 250, Y + 28, 26, "rgba(255,255,255,.75)", 600);
     this.list(Y + 70, list, p => `${P.hidden.has(P.hideKey(p)) ? "🙈 " : p.muted ? "🔇 " : p.talk > 0 ? "🔊 " : ""}${p.profile.name}${p.role !== "guest" ? "  ·  " + VIP.badge(p.role) : ""}`, p => this.showGuest(p.id), P.room ? "Nobody else is here yet. Invite friends with the party code." : "Join the party to see who's here.", 4);
@@ -19388,8 +19548,11 @@ const VRMenu = {
     if (pr.bio) this.text(pr.bio, 24, Y + 120, 24, "rgba(255,255,255,.7)", 500, "left", 970);
     const b = (id, i, l, fn, o = {}) => this.btn(id, 24 + (i % 3)*330, Y + 160 + Math.floor(i/3)*104, 318, 92, l, fn, Object.assign({size: 27}, o));
     b("gmute", 0, p.muted ? "🔈 Unmute for me" : "🔇 Mute for me", () => { p.muted = !p.muted; this.say(p.muted ? `You won't hear ${pr.name}.` : `You can hear ${pr.name} again.`); }, {on: !!p.muted});
-    b("ghide", 1, hidden ? "👁 Show again" : "🙈 Hide", () => { if (hidden) P.hidden.delete(P.hideKey(p)); else P.hidden.add(P.hideKey(p)); store.set("hiddenGuests", [...P.hidden].slice(-200)); this.say(hidden ? `${pr.name} is visible again.` : `${pr.name} is hidden.`); }, {on: hidden});
-    b("gwave", 2, "👋 Wave", () => { P.setEmote && P.setEmote("cheer"); try{ P.react("👋"); }catch(e){} });
+    b("ghide", 1, hidden ? "Unblock" : "Block player", () => { Safety.block(P.hideKey(p), !hidden); this.say(hidden ? "Unblocked." : "Blocked."); }, {on:hidden});
+    b("greport", 2, "Report player", async () => {
+      if (Lounge.session) await Lounge.session.end();
+      Safety.report(pr.pk, null, pr.name);
+    });
     if (mod){
       b("gmodmute", 3, "🛡 Mute for everyone", () => P.modAct(p.id, "mute"));
       if (this.confirmKick === p.id) b("gkick2", 4, "⚠ Tap again to remove", () => { this.confirmKick = null; P.modAct(p.id, "kick"); }, {primary: true});
@@ -19411,7 +19574,7 @@ const VRMenu = {
     b("cam", 6, Cam.vr && Cam.vr.on ? "📷 Put camera away" : "📷 Camera", () => Cam.showVR(!(Cam.vr && Cam.vr.on)), {on: !!(Cam.vr && Cam.vr.on)});
     b("mood", 7, "🎨 Change mood", () => Lounge.nextMood());
     b("exit", 8, "🚪 Exit VR", () => { try{ Lounge.session && Lounge.session.end(); }catch(e){} });
-    const n = P && inP ? Object.values(P.peers).filter(p => p.hello).length : 0;
+    const n = P && inP ? Object.values(P.peers).filter(p => p.hello && !Safety.blocked(p.profile.pk)).length : 0;
     b("people", 9, `👥 People${n ? " (" + n + ")" : ""}`, () => { this.partyView = "people"; this.page = 0; });
     b("mogul", 10, "🍾 Nightclub Mogul", () => { this.toggle(false); Mogul.open(); }, {primary: true});
     b("hunt", 17, Hunt.on ? `🔎 Hunt ${Hunt.foundIn(Lounge.worldId)}/${Hunt.PER} ${Hunt.temp()}` : "🔎 Start the hunt", () => { Hunt.setOn(!Hunt.on); this.say(Hunt.on ? "Hunt on! Golden Records are hidden around you. Listen for the ping." : "Hunt paused."); }, {on: Hunt.on, size: 21});
@@ -19477,6 +19640,14 @@ const VRMenu = {
 Hunt.bind();
 Screens.bindUI();
 VIP.bindUI(); Media.bindUI(); Booth.bindUI(); Links.bindUI(); Social.bindUI();
+for(const token of store.get("inviteSecretLinks",[])){
+  try{const e=Events.decodeInvite(token); Events.privateEvents.set(e.id,e);}catch(err){}
+}
+$("#ageDlg").addEventListener("close",()=>{
+  const token=Events.pendingInvite; Events.pendingInvite=null;
+  if(token && Age.adult()) Events.accept(token);
+});
+addEventListener("hashchange",()=>{if(location.hash.startsWith("#invite=")) Events.accept(location.hash.slice(8));});
 setTimeout(() => VIP.load(), 1500);
 
 
