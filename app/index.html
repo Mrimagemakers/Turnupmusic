@@ -3116,6 +3116,18 @@ const Props = {
       this.mesh(new T.CylinderGeometry(.018, .018, .03, 12), M.steel, g, s*.55 + .17, 1.015, -.1);
     }
     this.mesh(roundedBox(.3, .06, .34, .015), deckM, g, 0, .98, -.02);
+    // Stereo level meters and backlit cue pads on the mixer's top face.
+    const pads=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({toneMapped:false}),32);
+    const pad=new T.Object3D();
+    for(let i=0;i<32;i++){
+      const col=i%2?1:-1, row=Math.floor(i/2);
+      const meter=row<12;
+      pad.position.set(col*(meter ? .019:.104),1.012,meter?-.148+row*.013:.07+(row-12)*.019);
+      pad.scale.set(meter ? .025:.049,.004,meter ? .008:.014);
+      pad.updateMatrix(); pads.setMatrixAt(i,pad.matrix);
+      pads.setColorAt(i,new T.Color(meter?(row<8?0x35efc6:row<10?0xffbe44:0xff5353):(col<0?0x51caff:0xff69bc)));
+    }
+    pads.frustumCulled=false; g.add(pads);
     const knobM = new T.MeshStandardMaterial({color: 0xdddddd, roughness: .3, metalness: .6});
     for (let i=0;i<8;i++) this.mesh(new T.CylinderGeometry(.012, .012, .018, 12), knobM, g, (i % 2 ? .06 : -.06), 1.015, -.13 + Math.floor(i/2)*.045);
     for (const s of [-1, 1]) this.mesh(new T.BoxGeometry(.016, .012, .03), new T.MeshBasicMaterial({color: 0xffc21a, toneMapped: false}), g, s*.06, 1.014, .1);
@@ -3907,7 +3919,23 @@ const Lounge = {
     add(new T.Mesh(new T.BoxGeometry(12.2, 7.2, .3), M.black), g).position.set(0, 6.2, -21.6);
     // truss, line arrays, moving-head beams
     const trussM = this.stdMat(0xb8bcc4, .3, {metalness: .9});
-    for (const z of [-15, -19.5]) add(new T.Mesh(new T.BoxGeometry(22, .35, .35), trussM), g).position.set(0, 11, z);
+    // Twin box trusses with alternating diagonal chords in one batch.
+    const steel=new T.InstancedMesh(new T.CylinderGeometry(.045,.045,1,8),trussM,104);
+    const joint=new T.Object3D(); let chord=0;
+    for(const z of [-15,-19.5]){
+      for(const face of [-.16,.16]){
+        for(const edge of [-.23,.23]){
+          joint.rotation.z=Math.PI/2; joint.position.set(0,11+edge,z+face);
+          joint.scale.y=22; joint.updateMatrix(); steel.setMatrixAt(chord++,joint.matrix);
+        }
+        for(let i=0;i<24;i++){
+          joint.rotation.z=(i%2?1:-1)*Math.atan2(22/24,.46);
+          joint.position.set(-11+(i+.5)*22/24,11,z+face);
+          joint.scale.y=Math.hypot(22/24,.46); joint.updateMatrix(); steel.setMatrixAt(chord++,joint.matrix);
+        }
+      }
+    }
+    steel.frustumCulled=false; g.add(steel);
     for (const sx of [-1, 1]){
       add(new T.Mesh(new T.BoxGeometry(.35, 12, .35), trussM), g).position.set(sx*10.8, 5.5, -15);
       for (let k=0;k<7;k++){ const sp = add(new T.Mesh(roundedBox(1.1, .42, .8, .04), M.grille), g); sp.position.set(sx*11.8, 9.8 - k*.44, -13.2); sp.rotation.x = .06*k; sp.rotation.y = -sx*.25; }
@@ -8248,6 +8276,16 @@ const Lounge = {
     if (slot.behavior === "walk") action.timeScale = slot.speed/1.3;
     // fade in
     m.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.userData.baseOpacity = o.material.opacity; o.material.transparent = true; o.material.opacity = 0; } });
+    // Preserve skin detail in shadow using the original face texture as subtle fill.
+    // Only touch the per-avatar clones. Leave hair, eyes and clothing alone.
+    const dimVenue=["club","concert","jazz","tokyo","divebar","aquarium","rooftop"].includes(slot.world);
+    m.traverse(o=>{
+      const mat=o.material;
+      if(!o.isSkinnedMesh || !mat || !/_head$/i.test(mat.name) || !mat.map || !mat.emissive || mat.emissiveMap || mat.emissive.getHex()!==0) return;
+      mat.emissiveMap=mat.map; mat.emissive.setHex(0xffeee4);
+      mat.emissiveIntensity=dimVenue ? .14:.06;
+      mat.needsUpdate=true;
+    });
     Object.assign(slot, {real:m, mixer, action, fade:0, clips: C});
     if (slot.behavior === "sit" && set.mode === "real") try{ this.seatSlot(slot, true); }catch(e){}
     else if (slot.behavior !== "walk" && !slot.float && this.worlds && this.worlds[slot.world] && this.worlds[slot.world].decorated) try{ this.unstickSlot(slot); this.groundSlot(slot); }catch(e){}
@@ -8948,10 +8986,45 @@ const Lounge = {
     if (this.inVipZone(x, z) && !this.inVipZone(head.x, head.z)){ if (!this.vipToastAt || Date.now() - this.vipToastAt > 4000){ this.vipToastAt = Date.now(); toast("★ VIP section: members only. Tap ★ VIP to join."); } return true; }
     return false;
   },
+  stageTrim(w,id){
+    const T=THREE;
+    // Keep all trim outside the playback area, including rotated beach screens.
+    const palette={
+      concert:[0xffad34,0xff465b], club:[0x50deff,0xe355ff],
+      tvshow:[0xffcb66,0x55adff], madrid:[0xffba52,0xff7943],
+      rodeo:[0xffdd9c,0xf27233], beach:[0x48ffe0,0xffaa5c],
+      harambee:[0xffbc31,0x66df93], tokyo:[0x53efff,0xf35dba],
+      nyc:[0xffb469,0xffe5ab]
+    }[id];
+    if(!palette || !w.screen) return;
+    const [x,y,z,scale=1,angle=0]=w.screen;
+    const frame=new T.Group(); frame.position.set(x,y,z); frame.rotation.y=angle;
+    frame.scale.setScalar(scale); w.group.add(frame);
+    const bars=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({toneMapped:false}),44);
+    const d=new T.Object3D(); let i=0;
+    const strip=(x,y,width,height,color)=>{
+      d.position.set(x,y,.009); d.scale.set(width,height,.018); d.updateMatrix();
+      bars.setMatrixAt(i,d.matrix); bars.setColorAt(i++,color);
+    };
+    for(const sign of [-1,1]){
+      const tint=new T.Color(palette[sign<0?0:1]);
+      for(let j=0;j<18;j++){
+        const length=.042+.095*(.5+.5*Math.cos(j*.86+sign));
+        strip(sign*(1.91+length/2),(j-8.5)*.116,length,.063,tint.clone().multiplyScalar(.44+.5*Math.sin(j*.185)));
+      }
+      for(const edge of [-1,1]){
+        strip(sign*1.55,edge*1.094,.64,.016,tint);
+        strip(sign*1.87,edge*.95,.016,.30,tint);
+      }
+    }
+    bars.frustumCulled=false; frame.add(bars);
+  },
+
   decorateWorld(id){
     const T = THREE, w = this.worlds[id]; if (!w || w.decorated) return; w.decorated = true;
     const g = w.group;
     { const prev = this.buildingWorld; this.buildingWorld = id; try{ this.dressWorld(id, g); }catch(e){ console.warn(e); } this.buildingWorld = prev; }
+    this.stageTrim(w,id);
     // floating VIP sign over each VIP section
     const r = this.VIPZONES[id];
     if (r){
