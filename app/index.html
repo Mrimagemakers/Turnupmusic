@@ -610,6 +610,10 @@ body.mg-xp .homehud,body.mg-xp .karaoke{display:none!important}
 .mogul-mini{position:absolute;left:12px;top:10px;width:40px;height:36px;border-radius:10px;border:1px solid rgba(255,194,26,.5);background:rgba(16,10,8,.9);color:#ffc21a;font:800 18px var(--f-body);cursor:pointer}
 .mogul.hurt::before{content:"";position:fixed;inset:0;background:radial-gradient(circle,rgba(255,0,0,0) 30%,rgba(255,0,0,.55));animation:mhurt .5s forwards;pointer-events:none;z-index:-1}
 @keyframes mhurt{to{opacity:0}}
+.mvch{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mvch button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;border:1px solid rgba(255,194,26,.3);background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02));color:#fff;font:700 14px var(--f-body);cursor:pointer;text-align:left}
+.mvch button small{font-weight:500;font-size:12px;color:rgba(255,226,170,.7)}
+.mvch button:hover,.mvch button:focus-visible{border-color:#ffc21a;background:rgba(255,194,26,.16)}
 .chipbtn.mogulbtn{background:linear-gradient(135deg,#ffc21a,#ff8a1a);color:#2a1405;font-weight:800;border:0}
 .teen #btnMogul,.teen #btnBrawl,.teen #btnEmpire,.teen #btnDanceoff{display:none!important}
 .chipbtn.brawlbtn{background:linear-gradient(135deg,#ff4a3a,#b0102a);color:#fff;font-weight:800;border:0}
@@ -1110,6 +1114,11 @@ dialog.socdlg{width:min(1000px,calc(100% - 16px));max-height:calc(100dvh - 16px)
   <div class="seg" id="scrList"></div>
   <div class="btnrow"><button class="ghost" id="scrAdd" type="button">＋ Add a screen in front of me</button><button class="ghost" id="scrRemove" type="button">Remove this screen</button></div>
   <div class="setgroup">
+    <h3>📡 Free music video channels</h3>
+    <p class="hint">24/7 live music channels from the labels that own the music. Tap one to put it on this screen.</p>
+    <div class="mvch" id="scrChannels"></div>
+  </div>
+  <div class="setgroup">
     <h3>Show a link</h3>
     <p class="hint">A YouTube link, a video link (.mp4), a photo link or a web page.</p>
     <div class="row2"><input class="field" id="scrUrl" placeholder="https://youtu.be/…  or  https://…/video.mp4"><button class="primary" id="scrGo" type="button">Show it</button></div>
@@ -1572,7 +1581,35 @@ const DEFAULT_STATIONS = {
     {"id":"kcrw","name":"KCRW 89.9","tag":"Los Angeles · Music · News","url":"https://kcrw.streamguys1.com/kcrw_192k_mp3_on_air","alts":[]},
     {"id":"wfuv","name":"WFUV 90.7","tag":"New York · Adult Alternative","url":"https://onair.wfuv.org/onair-hi","alts":["https://onair.wfuv.org/onair-lo"]},
     {"id":"bbcws","name":"BBC World Service","tag":"World News","url":"https://stream.live.vc.bbcmedia.co.uk/bbc_world_service","alts":[]},
-    {"id":"fipmetal","name":"FIP Metal","tag":"Metal \u00b7 Hard Rock","url":"https://icecast.radiofrance.fr/fipmetal-hifi.aac","alts":["https://icecast.radiofrance.fr/fipmetal-midfi.mp3"]}
+    {"id":"fipmetal","name":"FIP Metal","tag":"Metal \u00b7 Hard Rock","url":"https://icecast.radiofrance.fr/fipmetal-hifi.aac","alts":["https://icecast.radiofrance.fr/fipmetal-midfi.mp3"]},
+    {"id":"181-thebox","name":"181.FM The Box","tag":"Hip-Hop · R&B · Urban","url":"https://listen.181fm.com/181-thebox_128k.mp3","alts":["https://listen.181fm.com/181-thebox_64k.aac"]},
+    {"id":"181-jammin","name":"181.FM Jammin 181","tag":"Hip-Hop · R&B Hits","url":"https://listen.181fm.com/181-jammin_128k.mp3","alts":[]},
+    {"id":"181-oldschool","name":"181.FM Old School","tag":"Old School Hip-Hop · R&B","url":"https://listen.181fm.com/181-oldschool_128k.mp3","alts":[]},
+    {"id":"181-rnb","name":"181.FM True R&B","tag":"R&B · Slow Jams","url":"https://listen.181fm.com/181-rnb_128k.mp3","alts":[]},
+    {"id":"181-soul","name":"181.FM Soul","tag":"Classic Soul · Motown","url":"https://listen.181fm.com/181-soul_128k.mp3","alts":[]},
+    {"id":"181-reggae","name":"181.FM Reggae Roots","tag":"Reggae · Roots","url":"https://listen.181fm.com/181-reggae_128k.mp3","alts":[]},
+    {"id":"181-salsa","name":"181.FM Salsa","tag":"Latin · Salsa","url":"https://listen.181fm.com/181-salsa_128k.mp3","alts":[]},
+    {"id":"181-xgospel","name":"181.FM Christmas Gospel","tag":"Holiday · Gospel","url":"https://listen.181fm.com/181-xgospel_128k.mp3","alts":[]},
+    {"id":"mouv","name":"Mouv'","tag":"Hip-Hop · Rap · Paris","url":"https://icecast.radiofrance.fr/mouv-hifi.aac","alts":["https://icecast.radiofrance.fr/mouv-midfi.mp3"]},
+    {"id":"ilove-usrap","name":"I Love Radio US Rap","tag":"US Rap · Hip-Hop","url":"https://play.ilovemusic.de/ilm_iloveusonlyrapradio/","alts":[]},
+    {"id":"ilove-hiphop","name":"I Love Hip-Hop","tag":"Hip-Hop · Rap","url":"https://play.ilovemusic.de/ilm_ilovehiphop/","alts":[]},
+    {"id":"ilove-chill","name":"I Love Chillout Beats","tag":"Chill Beats · Lo-fi","url":"https://play.ilovemusic.de/ilovechilloutbeats","alts":[]},
+    {"id":"rm-trap","name":"RauteMusik Trap","tag":"Trap · Hip-Hop","url":"https://trap-high.rautemusik.fm/","alts":[]},
+    {"id":"rm-bass","name":"RauteMusik Bass","tag":"Bass · Dubstep · DnB","url":"https://bass-high.rautemusik.fm/","alts":[]},
+    {"id":"rm-caribbean","name":"RauteMusik Caribbean Wave","tag":"Dancehall · Soca · Reggaeton","url":"https://streams.rautemusik.fm/caribbean-wave/mp3-192/","alts":[]},
+    {"id":"rm-salsa","name":"RauteMusik Salsa","tag":"Salsa · Latin","url":"https://salsa-high.rautemusik.fm/","alts":[]},
+    {"id":"soulradio-us","name":"Soul Radio Classics","tag":"Classic Soul · Funk","url":"https://listen.soulradio.us/us","alts":[]},
+    {"id":"funkyradio","name":"Funky Radio","tag":"Funk · 60s · 70s","url":"https://funkyradio.streamingmedia.it/audio.aac","alts":[]},
+    {"id":"gospelfm-jm","name":"Gospel FM Jamaica","tag":"Gospel · Caribbean","url":"https://stream-37.zeno.fm/zpksre88rm0uv","alts":[]},
+    {"id":"afrohouse","name":"Technolovers Afro House","tag":"Afro House · Amapiano","url":"https://stream.technolovers.fm/afro-house","alts":[]},
+    {"id":"bigfm-dancehall","name":"bigFM Dancehall & Afrobeats","tag":"Afrobeats · Dancehall","url":"https://stream.bigfm.de/dancehall/mp3-128/","alts":[]},
+    {"id":"ouifm-reggae","name":"OUI FM Reggae","tag":"Reggae · Dub","url":"https://ouifmganja.ice.infomaniak.ch/ouifmganja-128.mp3","alts":[]},
+    {"id":"reggae-fr","name":"Reggae.fr","tag":"Reggae · Dancehall","url":"https://listen.radioking.com/radio/50473/stream/87415","alts":[]},
+    {"id":"rmc-rnb","name":"Radio Monte Carlo R&B","tag":"R&B · Neo Soul","url":"https://icy.unitedradio.it/rmcweb003","alts":[]},
+    {"id":"thecurrent","name":"The Current (MPR)","tag":"Minneapolis · Indie · Hip-Hop","url":"https://current.stream.publicradio.org/current.mp3","alts":[]},
+    {"id":"soma-xmas","name":"SomaFM Christmas Lounge","tag":"Holiday · Lounge","url":"https://ice5.somafm.com/christmas-128-mp3","alts":["https://ice2.somafm.com/christmas-128-mp3","https://ice6.somafm.com/christmas-128-mp3"],"meta":{"type":"somafm","id":"christmas"}},
+    {"id":"soma-jollysoul","name":"SomaFM Jolly Ol' Soul","tag":"Holiday · Soul · R&B","url":"https://ice5.somafm.com/jollysoul-128-mp3","alts":["https://ice2.somafm.com/jollysoul-128-mp3","https://ice6.somafm.com/jollysoul-128-mp3"],"meta":{"type":"somafm","id":"jollysoul"}},
+    {"id":"soma-bossa","name":"SomaFM Bossa Beyond","tag":"Bossa Nova · Latin Jazz","url":"https://ice5.somafm.com/bossa-128-mp3","alts":["https://ice2.somafm.com/bossa-128-mp3","https://ice6.somafm.com/bossa-128-mp3"],"meta":{"type":"somafm","id":"bossa"}}
   ]
 };
 const GENRES = ["hip hop","r&b","jazz","gospel","soul","reggae","afrobeats","pop","rock","metal","yacht rock","electronic","house","classical","latin","country","blues","talk","news","atlanta","neo soul","lofi","amapiano","dancehall","reggaeton","trap","kpop","smooth jazz","chillout","funk","disco","salsa","bachata","christian","comedy","sports"];
@@ -3281,17 +3318,27 @@ const CarKit = {
     const T = THREE, W = type === "suv" ? 1.92 : 1.86, P = this.profile(type);
     const ex = (shape, w, bev) => { const g = new T.ExtrudeGeometry(shape, {depth: w - bev*2, bevelEnabled:true, bevelThickness:bev, bevelSize:bev*.8, bevelSegments:4, curveSegments:24}); g.translate(0, 0, -(w - bev*2)/2); g.computeVertexNormals(); return g; };
     const body = ex(P.S, W, .09), cab = ex(this.cabin(type, P.top - .02), W - .28, .1);
+    // sculpt: round the corners seen from above, pull the shoulders in (tumblehome) and narrow the glasshouse toward the roof
+    const shape = (g, fn) => { const a = g.attributes.position; for (let i = 0; i < a.count; i++){ const x = a.getX(i), y = a.getY(i), z = a.getZ(i); a.setZ(i, z*fn(x, y)); } g.computeVertexNormals(); };
+    const cl = v => Math.max(0, Math.min(1, v));
+    shape(body, (x, y) => { const e = cl((Math.abs(x)/P.L - .72)/.28); return (1 - .13*e*e)*(1 - .045*cl((y - (P.top - .3))/.3))*(1 - .03*cl((.42 - y)/.2)); });
+    const cabH = type === "suv" ? .74 : .52;
+    shape(cab, (x, y) => { const e = cl((Math.abs(x + .2)/1.9 - .6)/.4); return (1 - .2*cl((y - P.top)/cabH))*(1 - .08*e*e); });
     const tire = new T.CylinderGeometry(P.wr - .05, P.wr - .05, .25, 28); tire.rotateX(Math.PI/2);
     const sidewall = new T.TorusGeometry(P.wr - .1, .055, 10, 28);
     const rim = new T.CylinderGeometry(P.wr - .15, P.wr - .15, .04, 24); rim.rotateX(Math.PI/2);
     const spoke = new T.BoxGeometry(.04, P.wr - .17, .02); spoke.translate(0, (P.wr - .17)/2, 0);
-    return this.cache[type] = {W, P, body, cab, tire, sidewall, rim, spoke};
+    // ten-spoke alloy: thin spokes lying in the wheel face, a brake disc and caliper behind
+    const spoke10 = new T.BoxGeometry(.035, P.wr - .2, .025); spoke10.translate(0, (P.wr - .2)/2 + .04, 0);
+    const disc = new T.CylinderGeometry(P.wr - .2, P.wr - .2, .02, 28); disc.rotateX(Math.PI/2);
+    const lip = new T.TorusGeometry(P.wr - .155, .018, 6, 32);
+    return this.cache[type] = {W, P, body, cab, tire, sidewall, rim, spoke, spoke10, disc, lip, cabH};
   },
   mats(){
     if (this.m) return this.m;
     const T = THREE;
     return this.m = {
-      glass: new T.MeshPhysicalMaterial({color:0x0b1016, metalness:.2, roughness:.04, clearcoat:1, clearcoatRoughness:.02, envMapIntensity:1.8}),
+      glass: new T.MeshPhysicalMaterial({color:0x04060a, metalness:.35, roughness:.06, clearcoat:1, clearcoatRoughness:.03, envMapIntensity:.75, reflectivity:.5}),
       rubber: new T.MeshStandardMaterial({color:0x111214, roughness:.9}),
       chrome: new T.MeshStandardMaterial({color:0xd8dde2, metalness:1, roughness:.18, envMapIntensity:1.4}),
       alloy: new T.MeshStandardMaterial({color:0x9aa1a8, metalness:.9, roughness:.3}),
@@ -3300,8 +3347,28 @@ const CarKit = {
       tail: new T.MeshBasicMaterial({color:0xff1a12, toneMapped:false}),
       amber: new T.MeshBasicMaterial({color:0xffa316, toneMapped:false}),
       plate: new T.MeshStandardMaterial({color:0xf2f2ea, roughness:.5}),
-      seam: new T.MeshBasicMaterial({color:0x050505, transparent:true, opacity:.55})
+      seam: new T.MeshBasicMaterial({color:0x050505, transparent:true, opacity:.55}),
+      darkAlloy: new T.MeshStandardMaterial({color:0x3a3d42, metalness:.85, roughness:.32, envMapIntensity:1.3}),
+      disc: new T.MeshStandardMaterial({color:0x8a8d90, metalness:.9, roughness:.45}),
+      caliper: new T.MeshStandardMaterial({color:0xb3121b, metalness:.3, roughness:.4}),
+      lens: new T.MeshPhysicalMaterial({color:0xffffff, metalness:0, roughness:.02, transmission:.9, transparent:true, opacity:.35, clearcoat:1, envMapIntensity:2, depthWrite:false}),
+      led: new T.MeshBasicMaterial({color:0xe8f4ff, toneMapped:false}),
+      tailBar: new T.MeshBasicMaterial({color:0xd8100a, toneMapped:false}),
+      tailLens: new T.MeshPhysicalMaterial({color:0x5a0000, roughness:.08, clearcoat:1, metalness:.1, envMapIntensity:1.6}),
+      clad: new T.MeshStandardMaterial({color:0x101113, roughness:.7, metalness:.05}),
+      grille: new T.MeshStandardMaterial({map:this.grilleTex(), color:0xffffff, roughness:.45, metalness:.6})
     };
+  },
+  grilleTex(){
+    const [c, x] = Tex.canvas(256, 128); x.fillStyle = "#050506"; x.fillRect(0, 0, 256, 128);
+    x.strokeStyle = "#5a5e64"; x.lineWidth = 3;
+    for (let r = 0; r < 9; r++) for (let k = 0; k < 18; k++){ const cx = k*15 + (r % 2)*7.5, cy = r*15 + 4; x.beginPath(); for (let i = 0; i < 6; i++){ const a = Math.PI/3*i + Math.PI/6; x[i ? "lineTo" : "moveTo"](cx + Math.cos(a)*6, cy + Math.sin(a)*6); } x.closePath(); x.stroke(); }
+    const t = Tex.make(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  },
+  treadTex(){
+    if (this.tread) return this.tread; const [c, x] = Tex.canvas(256, 64); x.fillStyle = "#1a1b1d"; x.fillRect(0, 0, 256, 64);
+    x.fillStyle = "#0a0a0b"; for (let i = 0; i < 32; i++){ x.fillRect(i*8, 8, 4, 18); x.fillRect(i*8 + 4, 38, 4, 18); } x.fillRect(0, 29, 256, 6);
+    const t = Tex.make(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return this.tread = t;
   },
   taxiDecal(num){
     const [c, x] = Tex.canvas(1024, 256);
@@ -3335,20 +3402,31 @@ const CarKit = {
     mesh(G.cab, M.glass);
     // painted roof skin and pillars over the glass house
     const roofLen = type === "suv" ? 2.55 : 1.42, roofX = type === "suv" ? -.85 : -.32, roofY = P.top + (type === "suv" ? .7 : .48);
-    mesh(roundedBox(roofLen, .07, W - .3, .03), paint, roofX, roofY, 0);
-    const bx = type === "suv" ? -.35 : -.28;
+    const roofW = (W - .28)*.8 - .02;
+    mesh(roundedBox(roofLen, .07, roofW, .03), paint, roofX, roofY, 0);
+    const bx = type === "suv" ? -.35 : -.28, halfAt = f => (W - .28)/2*(1 - .2*f) + .005;
     for (const z of [-1, 1]){
-      mesh(roundedBox(.12, type === "suv" ? .66 : .48, .04, .015), paint, bx, P.top + (type === "suv" ? .36 : .25), z*(W/2 - .2));
-      if (type === "suv") mesh(roundedBox(.14, .64, .04, .015), paint, -1.55, P.top + .35, z*(W/2 - .2));
+      const pl = mesh(roundedBox(.12, type === "suv" ? .66 : .48, .04, .015), paint, bx, P.top + (type === "suv" ? .36 : .25), z*(halfAt(.5) + .012)); pl.rotation.x = -z*.3;
+      if (type === "suv"){ const p2 = mesh(roundedBox(.14, .64, .04, .015), paint, -1.55, P.top + .35, z*(halfAt(.5) + .012)); p2.rotation.x = -z*.3; }
     }
+    // low black cladding: side skirts and the rear diffuser
+    for (const z of [-1, 1]) mesh(roundedBox(2*P.wb - 2*P.wr - .1, .1, .06, .03), M.clad, 0, .33, z*(W/2 - .035));
+    mesh(roundedBox(.12, .12, W*.8, .04), M.clad, -P.L - .02, .3, 0);
     // wheels: tyre, sidewall bulge, alloy rim with five spokes, hub
     for (const wx of [-P.wb, P.wb]) for (const s of [-1, 1]){
       const w = new T.Group(); w.position.set(wx, P.wr - .05, s*(W/2 - .1)); car.add(w);
-      mesh(G.tire, M.rubber, 0, 0, 0, w);
-      const sw = mesh(G.sidewall, M.rubber, 0, 0, s*.1, w);
-      const rim = mesh(G.rim, M.alloy, 0, 0, s*.115, w);
-      for (let k=0;k<5;k++){ const sp = mesh(G.spoke, M.chrome, 0, 0, s*.13, w); sp.rotation.z = k*Math.PI*2/5; }
-      const hub = mesh(new T.CylinderGeometry(.05, .05, .03, 12).rotateX(Math.PI/2), M.chrome, 0, 0, s*.14, w);
+      const tm = M.tyre || (M.tyre = [new T.MeshStandardMaterial({map: this.treadTex(), roughness: .92}), M.rubber, M.rubber]); M.tyre[0].map.repeat.set(3, 1);
+      mesh(G.tire, M.tyre, 0, 0, 0, w);
+      mesh(G.sidewall, M.rubber, 0, 0, s*.1, w);
+      // brake disc and caliper (the caliper doesn't spin, so it lives on the car)
+      mesh(G.disc, M.disc, 0, 0, s*.07, w);
+      const fancy = !taxi, rimM = fancy && type === "suv" ? M.darkAlloy : M.alloy;
+      mesh(G.rim, rimM, 0, 0, s*.1, w);
+      mesh(G.lip, M.chrome, 0, 0, s*.125, w);
+      const nS = taxi ? 5 : 10;
+      for (let k=0;k<nS;k++){ const sp = mesh(taxi ? G.spoke : G.spoke10, taxi ? M.chrome : rimM, 0, 0, s*.125, w); sp.rotation.z = k*Math.PI*2/nS; }
+      mesh(new T.CylinderGeometry(.055, .055, .03, 14).rotateX(Math.PI/2), M.chrome, 0, 0, s*.14, w);
+      if (fancy){ const cal = mesh(roundedBox(.16, .09, .05, .02), M.caliper, wx + .1, P.wr + .05, s*(W/2 - .16)); cal.rotation.z = .9; }
       w.userData.spin = true; car.userData.wheels = (car.userData.wheels || []).concat(w);
     }
     // inner wheel-well shadow
@@ -3359,17 +3437,29 @@ const CarKit = {
     mesh(roundedBox(.2, .2, W - .02, .07), taxi ? M.trim : paint, -L + .02, .44, 0);
     mesh(roundedBox(.06, .2, W*.42, .03), M.trim, L + .02, .66, 0);
     for (let i=0;i<3;i++) mesh(new T.BoxGeometry(.02, .015, W*.4), M.chrome, L + .055, .6 + i*.06, 0);
+    // honeycomb grille panel
+    const gr = mesh(new T.PlaneGeometry(W*.46, .2), M.grille, L + .065, .63, 0); gr.rotation.y = Math.PI/2; gr.castShadow = false;
+    // full-width tail light bar (modern), on top of the separate lamps
+    mesh(roundedBox(.03, .035, W*.78, .012), M.tailBar, -L - .015, .8, 0);
     for (const s of [-1, 1]){
-      mesh(roundedBox(.06, .13, .36, .03), M.head, L - .01, .7, s*(W/2 - .3));
+      // headlight: dark housing, projector, LED strip and a clear lens over it
+      mesh(roundedBox(.05, .14, .4, .03), M.trim, L - .03, .7, s*(W/2 - .32));
+      mesh(new T.CylinderGeometry(.045, .045, .03, 16).rotateZ(Math.PI/2), M.head, L, .7, s*(W/2 - .36));
+      mesh(roundedBox(.02, .02, .34, .01), M.led, L + .005, .765, s*(W/2 - .32));
+      mesh(roundedBox(.08, .16, .42, .04), M.lens, L, .7, s*(W/2 - .32)).castShadow = false;
       mesh(roundedBox(.05, .05, .12, .02), M.amber, L - .02, .58, s*(W/2 - .2));
-      mesh(roundedBox(.06, .16, .3, .03), M.tail, -L + .01, .74, s*(W/2 - .26));
+      mesh(roundedBox(.06, .16, .3, .03), M.tailLens, -L + .01, .74, s*(W/2 - .26));
+      mesh(roundedBox(.02, .03, .26, .01), M.tail, -L - .02, .77, s*(W/2 - .26));
+      mesh(roundedBox(.02, .03, .26, .01), M.tail, -L - .02, .71, s*(W/2 - .26));
+      // fog light in the bumper
+      mesh(new T.CylinderGeometry(.04, .04, .02, 14).rotateZ(Math.PI/2), M.led, L + .085, .38, s*(W/2 - .35));
       // mirrors
       const mir = mesh(roundedBox(.16, .1, .14, .03), paint, type === "suv" ? .95 : 1.0, P.top + .08, s*(W/2 + .04));
       mesh(new T.BoxGeometry(.01, .08, .11), M.chrome, (type === "suv" ? .95 : 1.0) - .08, P.top + .08, s*(W/2 + .04));
       // door seams and handles
       const sz = s*(W/2 + .002);
       for (const dx of type === "suv" ? [1.2, -.3, -1.6] : [1.15, -.25, -1.45]){ const seam = mesh(new T.PlaneGeometry(.012, P.top - .36), M.seam, dx, (P.top + .3)/2 + .02, sz); seam.rotation.y = s > 0 ? 0 : Math.PI; seam.castShadow = false; }
-      for (const dx of type === "suv" ? [.35, -.95] : [.35, -.85]) mesh(roundedBox(.16, .03, .03, .01), M.chrome, dx, P.top - .12, s*(W/2 + .01));
+      for (const dx of type === "suv" ? [.35, -.95] : [.35, -.85]) mesh(roundedBox(.16, .03, .03, .01), M.chrome, dx, P.top - .12, s*(W/2*.975 + .012));
       // chrome window line
       mesh(new T.BoxGeometry(type === "suv" ? 3.5 : 2.9, .018, .01), M.chrome, type === "suv" ? -.45 : -.2, P.top - .015, s*(W/2 - .13));
     }
@@ -4431,7 +4521,8 @@ const Lounge = {
     const lamp = this.wCyl(g, .12, .08, .22, this.stdMat(0x2a6a3a, .5), -3.0, 1.0, -8.3, 16); this.wCyl(g, .02, .02, .3, M.brass, -3.0, .9, -8.3, 8); this.wGlow(g, 0xffd080, 1.3, -3.0, 1.0, -8.3, .6); this.esLamp = new T.PointLight(0xffc070, .9, 6, 2); this.esLamp.position.set(-3, 1.3, -8.1); g.add(this.esLamp);
     this.wBox(g, .5, .04, .35, this.stdMat(0xe8e0c8, .9), -2.0, .84, -8.1);
     // bookcases left and right
-    for (const [x, ry] of [[-W/2 + .3, Math.PI/2], [W/2 - .3, -Math.PI/2]]) for (let k = 0; k < 2; k++){ const bc = new T.Group(); bc.position.set(x, 0, -2.6 - k*3.2); bc.rotation.y = ry; g.add(bc); this.wBox(bc, 2.2, 2.4, .4, M.walnut, 0, 1.2, 0);
+    for (const [x, ry] of [[-W/2 + .3, Math.PI/2], [W/2 - .3, -Math.PI/2]]) for (let k = 0; k < 2; k++){ if (x > 0 && k === 1) continue;   // the vault door is on that stretch of wall
+      const bc = new T.Group(); bc.position.set(x, 0, -2.6 - k*3.2); bc.rotation.y = ry; g.add(bc); this.wBox(bc, 2.2, 2.4, .4, M.walnut, 0, 1.2, 0);
       for (let r = 0; r < 5; r++) for (let i = 0; i < 12; i++){ if (Math.random() < .1) continue; const h = .26 + Math.random()*.08; const bk = this.wBox(bc, .12, h, .24, this.stdMat(new T.Color().setHSL(Math.random(), .45, .3).getHex(), .8), -1.0 + i*.17, .22 + r*.44 + h/2 - .04, .06, false); } }
     // grandfather clock
     const gc = new T.Group(); gc.position.set(3.9, 0, -8.6); g.add(gc); this.wBox(gc, .6, 2.2, .4, M.walnut, 0, 1.1, 0); const cf = add(new T.Mesh(new T.CircleGeometry(.2, 24), this.stdMat(0xf4ecd8, .7)), gc); cf.position.set(0, 1.8, .21); this.esHand = this.wBox(gc, .015, .15, .01, M.black, 0, 1.85, .22, false); this.esHand.geometry.translate(0, .06, 0);
@@ -4462,6 +4553,7 @@ const Lounge = {
       reset: () => { this.esWant = 0; this.esSeq = null; this.esClockT = null; try{ this.esApi.paper("· · ·"); this.esApi.globe("?"); this.esApi.chest(); }catch(e){} }
     };
     try{ this.esExtra(g, floorM, wall); }catch(e){ console.warn(e); }
+    try{ this.esReal(g); }catch(e){ console.warn(e); }
     this.esApi.code("000"); this.esApi.word("???"); this.esApi.reset();
     g.add(new T.HemisphereLight(0xffd8b0, 0x2a1a10, .6));
     try{ this.enh_escape(g); }catch(e){ console.warn(e); }
@@ -4470,6 +4562,7 @@ const Lounge = {
       onMood: m => { this.esLamp.color.setHex(m.warm || 0xffc070); },
       update: (dt, t, A) => {
         this.esLamp.intensity = .85 + Math.sin(t*9)*.05 + Math.sin(t*23)*.03;
+        try{ this.esTick && this.esTick(dt, t); }catch(e){}
         const d = new Date(), CT = this.esClockT; this.esHand.rotation.z = CT ? 0 : -(d.getSeconds()/60)*Math.PI*2; this.esHand.visible = !CT;
         if (this.esHH){ const hh = CT ? CT.h % 12 + CT.m/60 : d.getHours() % 12 + d.getMinutes()/60, mi = CT ? CT.m : d.getMinutes(); this.esHH.rotation.z = -hh/12*Math.PI*2; this.esMH.rotation.z = -mi/60*Math.PI*2; }
         // the blink pattern repeats: each lamp lights for a moment, then a pause
@@ -4582,6 +4675,110 @@ const Lounge = {
     for (const [x, z] of [[-6.4, -9.4], [6.4, 1.2]]) this.asset(g, "plant", {x, z, h: 1.4});
     // a bigger class
     for (const [x, z] of [[-3.6, -3.0], [3.6, -3.0], [-1.2, -1.2], [1.6, -1.2]]) this.person(g, x, 0, z, Math.PI, "dance", {gender: Math.random() < .5 ? "f" : "m"});
+  },
+  /* ---------- the real-escape-room kit: a red LED countdown, the game master's hint screen, four padlocks on the vault door,
+     a blacklight message, numbered books, a Morse-code lamp, a treasure map, a wire panel, and three room moods ---------- */
+  esReal(g){
+    const T = THREE, M = this.mats, A = this.esApi;
+    const panel = (w, h, cw, ch, x, y, z, ry, opts = {}) => { const c = document.createElement("canvas"); c.width = cw; c.height = ch; const t = Tex.make(c);
+      const m = this.add(new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial(Object.assign({map: t, toneMapped: false}, opts))), g, false); m.position.set(x, y, z); m.rotation.y = ry; m.userData.c = c; m.userData.t = t; return m; };
+    // 1) LED countdown over the lamps, in a black housing
+    this.wBox(g, 1.5, .5, .08, M.black, 0, 2.72, -8.95);
+    this.esClockLED = panel(1.36, .4, 512, 150, 0, 2.72, -8.9, 0);
+    // 2) the game master's monitor, between the left bookcases
+    this.wBox(g, .1, .6, .95, M.black, -4.94, 1.75, -4.2);
+    this.esGM = panel(.86, .52, 512, 310, -4.88, 1.75, -4.2, Math.PI/2);
+    // 3) padlocks on a steel hasp across the vault door
+    const door = this.esDoor; this.wBox(door, 1.1, .07, .05, this.stdMat(0x777b80, .35, {metalness: .9}), 0, -.24, .07);
+    const brass = M.brass, steel = this.stdMat(0xb8bcc2, .3, {metalness: .95}), dark = this.stdMat(0x151515, .5);
+    this.esLocks = ["dial", "wheels", "arrows", "key"].map((kind, i) => { const L = new T.Group(); L.position.set(-.39 + i*.26, -.38, .1); L.scale.setScalar(1.45); door.add(L);
+      const sh = new T.Mesh(new T.TorusGeometry(.036, .009, 8, 18, Math.PI), steel); sh.position.y = .06; L.add(sh);
+      const bodyM = kind === "key" || kind === "wheels" ? brass : kind === "arrows" ? this.stdMat(0x1a3a8a, .4, {metalness: .3}) : steel;
+      if (kind === "arrows"){ const b = new T.Mesh(new T.CylinderGeometry(.065, .065, .045, 24).rotateX(Math.PI/2), bodyM); L.add(b); for (let a = 0; a < 4; a++){ const ar = new T.Mesh(new T.ConeGeometry(.012, .025, 3), this.stdMat(0xffffff, .4)); ar.rotation.x = Math.PI/2; ar.rotation.z = a*Math.PI/2; ar.position.set(Math.sin(a*Math.PI/2)*.035, Math.cos(a*Math.PI/2)*.035, .024); L.add(ar); } }
+      else { const b = new T.Mesh(roundedBox(.11, .12, .045, .015), bodyM); L.add(b);
+        if (kind === "dial"){ const d = new T.Mesh(new T.CylinderGeometry(.038, .038, .012, 24).rotateX(Math.PI/2), dark); d.position.z = .028; L.add(d); const tick = new T.Mesh(new T.BoxGeometry(.004, .012, .004), this.stdMat(0xffffff, .5)); tick.position.set(0, .03, .035); L.add(tick); }
+        else if (kind === "wheels") for (let k = 0; k < 4; k++){ const w = new T.Mesh(new T.CylinderGeometry(.014, .014, .022, 10).rotateZ(Math.PI/2), dark); w.position.set(-.03 + k*.02, -.015, .026); w.scale.x = .9; L.add(w); }
+        else { const kh = new T.Mesh(new T.CircleGeometry(.009, 10), dark); kh.position.set(0, .005, .024); L.add(kh); const ks = new T.Mesh(new T.PlaneGeometry(.006, .02), dark); ks.position.set(0, -.008, .024); L.add(ks); } }
+      L.userData = {home: L.position.clone(), sh, open: 0, t: 0, fall: 0, vy: 0, spin: 0}; return L; });
+    // 4) the blacklight message, written on the rug (invisible until the UV light is on)
+    this.esUV = panel(2.4, 1.1, 1024, 470, 0, .015, -4.4, 0, {transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending}); this.esUV.rotation.x = -Math.PI/2; this.esUVk = 0; this.esUVwant = 0;
+    // 5) four books sticking out of the left bookcase, each with a number on its spine
+    this.esBooks = [0xd23a3a, 0xe8c23a, 0x3ab05a, 0x3a6ad2].map((col, i) => { const b = new T.Group(); b.position.set(-4.42, .6 + i*.44, -3.3 + i*.35); g.add(b);
+      b.add(new T.Mesh(new T.BoxGeometry(.24, .32, .1), this.stdMat(col, .6, {emissive: col, emissiveIntensity: .25})));
+      const lab = panel(.075, .2, 64, 160, 0, 0, 0, Math.PI/2); g.remove(lab); lab.position.set(.121, 0, 0); b.add(lab); b.userData.lab = lab; return b; });
+    // 6) a glow on the desk lamp for the Morse code
+    this.esMorseGlow = new T.Sprite(new T.SpriteMaterial({map: this.glowT, color: 0xffd890, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending})); this.esMorseGlow.position.set(-1.6, 1.15, -8.3); this.esMorseGlow.scale.setScalar(.9); g.add(this.esMorseGlow);
+    // 7) a treasure map lying on the desk
+    this.esMap = panel(.5, .38, 512, 390, -3.05, .84, -7.95, 0); this.esMap.rotation.set(-Math.PI/2, 0, .12);
+    // 8) a wire panel by the screen on the front wall, with its rules card
+    this.wBox(g, .9, .7, .1, this.stdMat(0x3a3f46, .5, {metalness: .6}), 3.9, 1.45, .93);
+    this.esWires = panel(.8, .6, 512, 384, 3.9, 1.45, .875, Math.PI);
+    // the lights we'll tint for each mood
+    this.esHemi = null; this.esBase = null;
+    // ---------- drawing ----------
+    const led = (sec) => { const m = this.esClockLED, x = m.userData.c.getContext("2d"); x.fillStyle = "#0a0202"; x.fillRect(0, 0, 512, 150);
+      x.font = '700 120px "Courier New", monospace'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "rgba(90,10,10,.55)"; x.fillText("88:88", 256, 80);
+      if (sec != null){ const s2 = Math.max(0, Math.ceil(sec)), t = `${String(Math.floor(s2/60)).padStart(2, "0")}:${String(s2 % 60).padStart(2, "0")}`; x.shadowColor = "#ff2a10"; x.shadowBlur = 24; x.fillStyle = s2 <= 60 && s2 % 2 ? "#ff7a5a" : "#ff2a14"; x.fillText(t, 256, 80); x.shadowBlur = 0; }
+      m.userData.t.needsUpdate = true; };
+    const gm = (lines) => { const m = this.esGM, x = m.userData.c.getContext("2d"); x.fillStyle = "#08101a"; x.fillRect(0, 0, 512, 310); x.fillStyle = "#0f2a40"; x.fillRect(0, 0, 512, 56);
+      x.fillStyle = "#7ad8ff"; x.font = '800 30px "Hanken Grotesk", sans-serif'; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("🎧 GAME MASTER", 18, 29);
+      x.fillStyle = "#e8f6ff"; let y = 92; for (const l of lines || []){ x.font = `${l.b ? 800 : 500} ${l.s || 26}px "Hanken Grotesk", sans-serif`; x.fillStyle = l.c || "#e8f6ff";
+        const words = String(l.t).split(" "); let line = ""; for (const w of words){ const tt = line ? line + " " + w : w; if (x.measureText(tt).width > 476 && line){ x.fillText(line, 18, y); y += (l.s || 26)*1.25; line = w; } else line = tt; } x.fillText(line, 18, y); y += (l.s || 26)*1.35; }
+      for (let i = 0; i < 310; i += 3){ x.fillStyle = "rgba(0,0,0,.12)"; x.fillRect(0, i, 512, 1); }   // scanlines
+      m.userData.t.needsUpdate = true; };
+    const uvDraw = (txt) => { const m = this.esUV, x = m.userData.c.getContext("2d"); x.clearRect(0, 0, 1024, 470); if (!txt) { m.userData.t.needsUpdate = true; return; }
+      x.textAlign = "center"; x.textBaseline = "middle"; x.font = 'italic 800 150px "Hanken Grotesk", sans-serif'; x.shadowColor = "#b07aff"; x.shadowBlur = 40; x.fillStyle = "#e8d8ff"; x.fillText(txt, 512, 230); x.shadowBlur = 10; x.fillText(txt, 512, 230);
+      x.font = '600 44px "Hanken Grotesk", sans-serif'; x.fillStyle = "rgba(200,170,255,.8)"; x.shadowBlur = 0; x.fillText("✦ only the blacklight sees me ✦", 512, 400); m.userData.t.needsUpdate = true; };
+    const books = (nums) => this.esBooks.forEach((b, i) => { const lab = b.userData.lab, x = lab.userData.c.getContext("2d"); x.fillStyle = "#f4ecd8"; x.fillRect(0, 0, 64, 160); x.strokeStyle = "#6a4a20"; x.lineWidth = 4; x.strokeRect(4, 4, 56, 152);
+      x.fillStyle = "#1a1208"; x.font = '900 76px Georgia, serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(nums ? String(nums[i]) : "?", 32, 84); lab.userData.t.needsUpdate = true; });
+    const mapDraw = (path) => { const m = this.esMap, x = m.userData.c.getContext("2d"), W = 512, H = 390; x.fillStyle = "#e9d6a6"; x.fillRect(0, 0, W, H); for (let i = 0; i < 1500; i++){ x.fillStyle = `rgba(110,70,20,${Math.random()*.06})`; x.fillRect(Math.random()*W, Math.random()*H, 3, 3); }
+      x.strokeStyle = "rgba(90,60,20,.25)"; x.lineWidth = 2; const N = 5, cs = 64, ox = 96, oy = 40; for (let i = 0; i <= N; i++){ x.beginPath(); x.moveTo(ox + i*cs, oy); x.lineTo(ox + i*cs, oy + N*cs); x.stroke(); x.beginPath(); x.moveTo(ox, oy + i*cs); x.lineTo(ox + N*cs, oy + i*cs); x.stroke(); }
+      x.fillStyle = "#4a2a10"; x.font = '700 22px Georgia, serif'; x.textAlign = "center"; x.fillText("N ↑", 50, 50);
+      if (path){ x.strokeStyle = "#8a1a10"; x.lineWidth = 6; x.setLineDash([12, 10]); x.beginPath(); path.forEach(([c, r], i) => { const px = ox + c*cs + cs/2, py = oy + r*cs + cs/2; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke(); x.setLineDash([]);
+        const [sc, sr] = path[0], [ec, er] = path[path.length - 1]; x.font = '900 44px Georgia, serif'; x.fillStyle = "#1a3a8a"; x.textBaseline = "middle"; x.fillText("★", ox + sc*cs + cs/2, oy + sr*cs + cs/2 + 2); x.fillStyle = "#b0100a"; x.fillText("✕", ox + ec*cs + cs/2, oy + er*cs + cs/2 + 2); }
+      m.userData.t.needsUpdate = true; };
+    const wiresDraw = (cols) => { const m = this.esWires, x = m.userData.c.getContext("2d"), W = 512, H = 384; x.fillStyle = "#23272c"; x.fillRect(0, 0, W, H); x.fillStyle = "#ffd23a"; x.fillRect(0, 0, W, 40); x.fillStyle = "#111"; x.font = '900 24px "Hanken Grotesk", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("⚠ ALARM PANEL · CUT ONE WIRE ⚠", W/2, 21);
+      const hex = {red: "#d8231a", blue: "#2a5ad8", yellow: "#f2c21a", white: "#f2f2f2", black: "#0a0a0a"};
+      (cols || []).forEach((c, i) => { const y = 78 + i*60; x.fillStyle = "#9aa"; x.font = '800 26px "Hanken Grotesk", sans-serif'; x.textAlign = "left"; x.fillText(String(i + 1), 18, y); x.fillStyle = "#555"; x.fillRect(46, y - 10, 18, 20); x.fillRect(W - 64, y - 10, 18, 20);
+        x.strokeStyle = hex[c]; x.lineWidth = 12; x.lineCap = "round"; x.beginPath(); x.moveTo(64, y); x.bezierCurveTo(200, y - 22, 320, y + 22, W - 64, y); x.stroke(); if (c === "black"){ x.strokeStyle = "#444"; x.lineWidth = 2; x.stroke(); } });
+      m.userData.t.needsUpdate = true; };
+    // the Morse lamp's on/off pattern
+    const MORSE = {A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", R: ".-.", S: "...", T: "-", U: "..-", W: ".--", X: "-..-", Y: "-.--"};
+    this.esMORSE = MORSE;
+    Object.assign(A, {
+      timer: (sec) => led(sec), gm: (lines) => gm(lines),
+      locks: (n) => { this.esLocks.forEach((L, i) => { if (i < n && !L.userData.open){ L.userData.open = 1; L.userData.t = 0; } }); },
+      uv: (on, txt) => { if (txt !== undefined) uvDraw(txt); this.esUVwant = on ? 1 : 0; },
+      books: (nums) => books(nums), map: (path) => mapDraw(path), wires: (cols) => wiresDraw(cols),
+      morse: (word) => { if (!word){ this.esMorseSeq = null; return; } const seq = []; for (const ch of word){ for (const sym of MORSE[ch] || ""){ seq.push([1, sym === "." ? 1 : 3], [0, 1]); } seq[seq.length - 1][1] = 3; } seq[seq.length - 1][1] = 8; this.esMorseSeq = seq; this.esMorseT = 0; },
+      mission: (kind) => { this.esMission = kind || "study"; }
+    });
+    const reset0 = A.reset;
+    A.reset = () => { try{ reset0(); }catch(e){}
+      this.esLocks.forEach(L => { const u = L.userData; L.position.copy(u.home); L.rotation.set(0, 0, 0); u.sh.position.y = .06; u.open = 0; u.fall = 0; u.vy = 0; L.visible = true; });
+      A.uv(false, ""); A.morse(null); A.books(null); A.map(null); A.wires([]); A.timer(null); A.mission("study");
+      A.gm([{t: "Welcome! Tap 🔐 Escape in Nightclub Mogul (or the 🎮 games menu) to start the clock.", s: 26}]); };
+    // ---------- every frame ----------
+    this.esTick = (dt, t) => {
+      // padlocks pop open, then drop to the floor
+      for (const L of this.esLocks){ const u = L.userData; if (!u.open) continue; u.t += dt;
+        if (u.t < .35) u.sh.position.y = .06 + Math.min(1, u.t/.25)*.035;
+        else { u.vy -= 6*dt; L.position.y = Math.max(-1.06, L.position.y + u.vy*dt); L.position.z += dt*.12; if (L.position.y > -1.06) L.rotation.z += dt*4*(L.position.x > 0 ? 1 : -1); } }
+      // blacklight: the room turns violet and the message glows
+      this.esUVk += (this.esUVwant - this.esUVk)*Math.min(1, dt*3); const k = this.esUVk; this.esUV.material.opacity = k;
+      if (!this.esHemi){ g.traverse(o => { if (o.isHemisphereLight && !this.esHemi) this.esHemi = o; }); if (this.esHemi) this.esBase = {sky: this.esHemi.color.clone(), gnd: this.esHemi.groundColor.clone(), i: this.esHemi.intensity}; }
+      const H = this.esHemi, mis = this.esMission || "study";
+      if (H && this.esBase){ const B = this.esBase; H.color.copy(B.sky); H.groundColor.copy(B.gnd); H.intensity = B.i;
+        if (mis === "heist"){ const p = .5 + .5*Math.sin(t*4); H.color.lerp(new T.Color(0xff2a1a), .55*p); H.intensity = B.i*(.75 + .35*p); }
+        else if (mis === "haunted"){ H.color.lerp(new T.Color(0x5a8aa0), .6); H.groundColor.lerp(new T.Color(0x0a1a14), .6); H.intensity = B.i*(.55 + (Math.random() < .02 ? .5 : 0)); }
+        if (k > .01){ H.color.lerp(new T.Color(0x5a2aff), .85*k); H.groundColor.lerp(new T.Color(0x12083a), .8*k); H.intensity = H.intensity*(1 - .45*k); } }
+      if (mis === "haunted") this.esLamp.intensity *= .5 + (Math.random() < .05 ? 0 : .6);
+      if (mis === "heist") this.esLamp.color.setHex(0xffa080);
+      if (k > .01){ this.esLamp.intensity *= 1 - .9*k; }
+      // the Morse lamp
+      if (this.esMorseSeq){ this.esMorseT += dt; const U = .3; let tt = this.esMorseT/U, on = 0, tot = this.esMorseSeq.reduce((a, b) => a + b[1], 0); tt %= tot; for (const [o, n] of this.esMorseSeq){ if (tt < n){ on = o; break; } tt -= n; }
+        this.esMorseGlow.material.opacity = on ? .95 : 0; this.esLamp.intensity = on ? 2.2 : .12; } else this.esMorseGlow.material.opacity = 0;
+    };
   },
   /* little paper/parchment notes the escape room writes its clues on */
   esNote(o, lines, {bg = "#f6f1e2", ink = "#222", big = 0} = {}){ if (!o) return; const c = o.userData.c, x = c.getContext("2d"), W = c.width, H = c.height;
@@ -8443,6 +8640,45 @@ const Lounge = {
       if (sz.x < 4.5 && sz.z < 4.5 && sz.y < 4 && sz.y > .25 && Math.min(sz.x, sz.z) > .06 && b.max.y > .45 && b.min.y < 1.3) out.push(b); });
     return c[world] = out;
   },
+  /* ---------- walking without bumping into things ----------
+     One step toward (tx, tz) (the person's own parent space). Looks ~half a metre ahead and steers round tables,
+     bars, props, other people and you; if every way is blocked for a while it gives up on that stop. */
+  navFree(slot, wx, wz, wy){
+    const boxes = this.furnitureBoxes(slot.world), r = .3;
+    for (const b of boxes){ if (b.max.y < wy + .3 || b.min.y > wy + 1.6) continue;
+      if (wx > b.min.x - r && wx < b.max.x + r && wz > b.min.z - r && wz < b.max.z + r) return false; }
+    for (const o of this.slots || []){ if (o === slot || o.world !== slot.world || !o.p || !o.p.parent || !o.real) continue;
+      const op = o._wp || (o._wp = new THREE.Vector3()); if (o._wpF !== this.frameN){ o.p.getWorldPosition(op); o._wpF = this.frameN; }
+      if (Math.abs(op.y - wy) < 1 && (wx - op.x)**2 + (wz - op.z)**2 < .3) return false; }
+    try{ const h = this.headPos(); if ((wx - h.x)**2 + (wz - h.z)**2 < .36) return false; }catch(e){}
+    return true;
+  },
+  navOK(slot, lx, lz){ const par = slot.p.parent; if (!par) return true; const v = par.localToWorld(new THREE.Vector3(lx, slot.p.position.y, lz)); return this.navFree(slot, v.x, v.z, v.y); },
+  navStep(slot, tx, tz, speed, dt){
+    const p = slot.p.position, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    if (d < .2) return "arrived";
+    const a0 = Math.atan2(dx, dz), look = Math.min(.55, d), side = slot.navSide || (slot.navSide = Math.random() < .5 ? 1 : -1);
+    let ang = null;
+    for (const off of [0, .35, -.35, .75, -.75, 1.2, -1.2, 1.7, -1.7]){ const a = a0 + off*side;
+      if (this.navOK(slot, p.x + Math.sin(a)*look, p.z + Math.cos(a)*look) && this.navOK(slot, p.x + Math.sin(a)*look*.5, p.z + Math.cos(a)*look*.5)){ ang = a; break; } }
+    if (ang === null){ slot.navBlock = (slot.navBlock || 0) + dt; if (slot.navBlock > .7) slot.navSide = -side;
+      return slot.navBlock > 2.2 ? (slot.navBlock = 0, "stuck") : "wait"; }
+    slot.navBlock = 0;
+    // turn smoothly instead of snapping round
+    let cur = slot.p.rotation.y, df = Math.atan2(Math.sin(ang - cur), Math.cos(ang - cur)); slot.p.rotation.y = cur + df*Math.min(1, dt*7);
+    const st = Math.min(d, speed*dt)*(Math.abs(df) > 1.2 ? .35 : 1); p.x += Math.sin(ang)*st; p.z += Math.cos(ang)*st;
+    // no progress for a few seconds (circling a big table): skip this stop
+    slot.navProg = slot.navProg || {d, t: 0}; slot.navProg.t += dt; if (slot.navProg.t > 4){ const stuck = slot.navProg.d - d < .6; slot.navProg = {d, t: 0}; if (stuck) return "stuck"; }
+    return "moving";
+  },
+  /* drop or nudge route stops that sit inside furniture */
+  navRoute(slot){
+    if (!slot.route || slot.routeOK) return; slot.routeOK = true; const out = [];
+    for (const [x, z] of slot.route){ let ok = null;
+      for (const r of [0, .5, 1, 1.6, 2.3]) { for (let k = 0; k < (r ? 8 : 1); k++){ const a = k/8*Math.PI*2, nx = x + Math.sin(a)*r, nz = z + Math.cos(a)*r; if (this.navOK(slot, nx, nz)){ ok = [nx, nz]; break; } } if (ok) break; }
+      if (ok) out.push(ok); }
+    slot.route = out.length >= 2 ? out : null;
+  },
   unstickSlot(slot){
     if (slot.float) return;
     const T = THREE, p = slot.p; if (!p.parent) return;
@@ -8693,9 +8929,9 @@ const Lounge = {
       this.bloom = new T.UnrealBloomPass(new T.Vector2(512, 512), .42, .52, .86); c.addPass(this.bloom);
       try{ const bm = this.bloom.materialCopy || this.bloom.blendMaterial; bm.blending = T.CustomBlending; bm.blendEquation = T.AddEquation; bm.blendSrc = T.SrcAlphaFactor; bm.blendDst = T.OneFactor; bm.blendSrcAlpha = T.ZeroFactor; bm.blendDstAlpha = T.OneFactor; bm.needsUpdate = true; }catch(e){}
       this.finalPass = new T.ShaderPass({
-        uniforms:{tDiffuse:{value:null}, exposure:{value:1}, holes:{value:0}, grade:{value:0}, time:{value:0}, vibe:{value:0}, warm:{value:0}, aspect:{value:1}},
+        uniforms:{tDiffuse:{value:null}, exposure:{value:1}, holes:{value:0}, grade:{value:0}, time:{value:0}, vibe:{value:0}, warm:{value:0}, aspect:{value:1}, flash:{value:0}, hurt:{value:0}},
         vertexShader:"varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-        fragmentShader:`uniform sampler2D tDiffuse; uniform float exposure; uniform float holes; uniform float grade; uniform float time; uniform float vibe; uniform float warm; uniform float aspect; varying vec2 vUv;
+        fragmentShader:`uniform sampler2D tDiffuse; uniform float exposure; uniform float holes; uniform float grade; uniform float time; uniform float vibe; uniform float warm; uniform float aspect; uniform float flash; uniform float hurt; varying vec2 vUv;
           vec3 tuRRT(vec3 v){ vec3 a = v*(v + 0.0245786) - 0.000090537; vec3 b = v*(0.983729*v + 0.4329510) + 0.238081; return a/b; }
           vec3 tuAces(vec3 color){
             const mat3 inM = mat3(vec3(0.59719,0.07600,0.02840), vec3(0.35458,0.90834,0.13383), vec3(0.04823,0.01566,0.83777));
@@ -8722,6 +8958,7 @@ const Lounge = {
             if (vibe > .01){ vec2 o = (vUv - .5)*.0045*vibe; t.r = texture2D(tDiffuse, vUv + o).r; t.b = texture2D(tDiffuse, vUv - o).b; }   // lens fringing toward the edges
             vec3 c = tuSRGB(tuAces(t.rgb));
             c = (c - .35)*1.025 + .35; c = clamp(c,0.0,1.0);
+            if (flash > .001 || hurt > .001){ float rr = length(vUv - .5); c += vec3(1.0, .9, .72)*flash*.32*(1.0 - rr*1.3); c = mix(c, vec3(.75, .02, .04), hurt*smoothstep(.22, .78, rr)*.8); }
             if (vibe > .01){ c = tuVibe(c, vUv); float n = fract(sin(dot(vUv*vec2(1271.3, 3117.7) + time, vec2(12.9898, 78.233)))*43758.5453); c = clamp(c + (n - .5)*.022*vibe, 0.0, 1.0); }
             if (grade > .5 && vibe < .01){ float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.12); c = (c - .5)*1.06 + .5; c += vec3(.012, .004, -.01)*(1.0 - l);
               vec2 d = vUv - .5; c *= 1.0 - dot(d, d)*.55; float n = fract(sin(dot(vUv*vec2(1271.3, 3117.7) + time, vec2(12.9898, 78.233)))*43758.5453); c += (n - .5)*.018; c = clamp(c, 0.0, 1.0); }
@@ -9884,7 +10121,7 @@ const Lounge = {
     this.lastBass = bass;
     if (this.btnMeshes){ const xr = this.renderer.xr.isPresenting; for (const id in this.btnMeshes) this.btnMeshes[id].visible = this.mode === "ar"; }
     this.updateMove(dt, xrFrame); this.updateBooths(dt); this.updateGrab(dt); try{ VRMenu.update(dt); }catch(e){ console.warn(e); } this.updateCorks(dt); Party.update(dt); Screens.update();
-    try{ Hunt.update(dt, t); }catch(e){ console.warn("Hunt", e); } try{ Pets.tick(dt, t); }catch(e){ console.warn("Pets", e); } try{ Mirrors.update(); SelfBody.update(dt); }catch(e){ console.warn("Mirrors", e); } try{ Jobs.tick(dt); }catch(e){ console.warn("Jobs", e); } this.updatePeople(dt, bass); this.updateCurtain(dt); try{ Mogul.update(dt); }catch(e){ console.warn(e); } try{ View.update(dt); }catch(e){ console.warn(e); }
+    try{ Hunt.update(dt, t); }catch(e){ console.warn("Hunt", e); } try{ Pets.tick(dt, t); }catch(e){ console.warn("Pets", e); } try{ Mirrors.update(); SelfBody.update(dt); }catch(e){ console.warn("Mirrors", e); } this.frameN = (this.frameN || 0) + 1; try{ Jobs.tick(dt); }catch(e){ console.warn("Jobs", e); } this.updatePeople(dt, bass); this.updateCurtain(dt); try{ Mogul.update(dt); }catch(e){ console.warn(e); } try{ View.update(dt); }catch(e){ console.warn(e); }
     try{ Cam.xrFrame(dt); }catch(e){ console.warn(e); }
     try{ if (!GFX.ready) GFX.init(); GFX.tick(dt); }catch(e){ console.warn(e); }
     if (typeof Cardboard !== "undefined" && Cardboard.on && !this.renderer.xr.isPresenting) Cardboard.render();
@@ -11116,10 +11353,15 @@ const Jobs = {
     for (const s of this.slots){
       if (s.world !== L.worldId || !s.real) continue;
       // walking a route, pausing at each stop
+      if (s.route && !s.routeOK) try{ L.navRoute(s); }catch(e){ s.routeOK = true; }
       if (s.route){ const tgt = s.route[s.ri % s.route.length], p = s.p.position, dx = tgt[0] - p.x, dz = tgt[1] - p.z, d = Math.hypot(dx, dz);
         if (s.pauseT > 0){ s.pauseT -= dt; Fight.clip(s, s.card ? "talk" : "idle"); if (s.card){ const h = L.headPos(), lp = s.p.parent.worldToLocal(h.clone()); s.p.rotation.y = Math.atan2(lp.x - p.x, lp.z - p.z); } }
         else if (d < .15){ s.ri++; s.pauseT = s.job === "jogger" ? 0 : 1 + Math.random()*3; }
-        else { const sp = (s.speed || 1.1)*dt, k = Math.min(1, sp/d); p.x += dx*k; p.z += dz*k; s.p.rotation.y = Math.atan2(dx, dz); Fight.clip(s, "walk"); if (s.action) s.action.timeScale = (s.speed || 1.1)/1.2; }
+        else { const r = L.navStep(s, tgt[0], tgt[1], s.speed || 1.1, dt);
+          if (r === "arrived"){ s.ri++; s.pauseT = s.job === "jogger" ? 0 : 1 + Math.random()*3; }
+          else if (r === "stuck"){ s.ri++; s.pauseT = .6; Fight.clip(s, "idle"); }
+          else if (r === "wait") Fight.clip(s, "idle");
+          else { Fight.clip(s, "walk"); if (s.action) s.action.timeScale = (s.speed || 1.1)/1.2; } }
         if (s.dog && !s.dogG){ try{ s.dogG = Pets.make("dog", ["#c58b4a", "#2a2a2a", "#e8e0d0"][Math.floor(Math.random()*3)], ""); s.dogG.scale.setScalar(1.3); s.p.parent.add(s.dogG); }catch(e){ s.dog = null; } }
         if (s.dogG){ const a = s.p.rotation.y, tx = p.x + Math.sin(a + 1.2)*.7, tz = p.z + Math.cos(a + 1.2)*.7, mv = Math.hypot(tx - s.dogG.position.x, tz - s.dogG.position.z) > .05; s.dogG.position.x += (tx - s.dogG.position.x)*Math.min(1, dt*5); s.dogG.position.z += (tz - s.dogG.position.z)*Math.min(1, dt*5); s.dogG.position.y = p.y; s.dogG.rotation.y = a; Pets.animate(s.dogG, dt, performance.now()/1000, mv && !(s.pauseT > 0), s.speed || 1); }
       }
@@ -14063,7 +14305,52 @@ const Mogul = {
     return true;
   },
   rr(x, X, Y, W, H, r){ return VRMenu.rr.call(this, x, X, Y, W, H, r); },
-  btn(id, X, Y, W, H, label, fn, o = {}){ VRMenu.btn.call(this, id, X, Y, W, H, label, fn, o); if (o.hold) this.regions[this.regions.length - 1].hold = o.hold; },
+  /* VIP-lounge styling: glassy gradient cards with a gold edge, an icon badge, and a neon glow on the main action */
+  btn(id, X, Y, W, H, label, fn, o = {}){
+    const x = this.x, hov = this.hover === id, hot = o.on || o.primary, r = o.r ?? 16;
+    x.save();
+    if (hot || hov){ x.shadowColor = hot ? "rgba(255,180,40,.65)" : "rgba(255,194,26,.4)"; x.shadowBlur = hot ? 22 : 14; }
+    this.rr(x, X, Y, W, H, r);
+    let g = x.createLinearGradient(X, Y, X, Y + H);
+    if (hot){ g.addColorStop(0, hov ? "#ffe27a" : "#ffd24a"); g.addColorStop(1, "#ff9416"); }
+    else { g.addColorStop(0, hov ? "rgba(255,194,26,.26)" : "rgba(255,255,255,.11)"); g.addColorStop(1, hov ? "rgba(255,140,26,.12)" : "rgba(255,255,255,.03)"); }
+    x.fillStyle = g; x.fill(); x.restore();
+    x.save(); this.rr(x, X, Y, W, H, r); x.clip();
+    // glass highlight along the top
+    const hl = x.createLinearGradient(X, Y, X, Y + H*.5); hl.addColorStop(0, hot ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.12)"); hl.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = hl; x.fillRect(X, Y, W, H*.5);
+    x.restore();
+    this.rr(x, X + .5, Y + .5, W - 1, H - 1, r); x.lineWidth = hov ? 3 : 1.6; x.strokeStyle = hot ? "rgba(255,240,190,.9)" : hov ? "#ffc21a" : "rgba(255,194,26,.28)"; x.stroke();
+    let text = label, icon = null;
+    if (o.left){ const m = /^(\S+)\s+(.*)$/.exec(label); if (m && /[^\x00-\x7F]/.test(m[1]) && m[1].length <= 4){ icon = m[1]; text = m[2].trim(); } }
+    let tx = o.left ? X + 22 : X + W/2;
+    if (icon){ const cy = Y + H/2, cr = Math.min(H*.36, 26), cx = X + 14 + cr;
+      const ig = x.createRadialGradient(cx, cy - cr*.3, 2, cx, cy, cr); ig.addColorStop(0, hot ? "rgba(255,255,255,.7)" : "rgba(255,210,120,.35)"); ig.addColorStop(1, hot ? "rgba(255,170,40,.2)" : "rgba(60,30,90,.55)");
+      x.beginPath(); x.arc(cx, cy, cr, 0, Math.PI*2); x.fillStyle = ig; x.fill(); x.lineWidth = 1.5; x.strokeStyle = hot ? "rgba(90,50,0,.5)" : "rgba(255,194,26,.45)"; x.stroke();
+      x.font = `${Math.round(cr*1.1)}px "Hanken Grotesk", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(icon, cx, cy + 1); tx = cx + cr + 14; }
+    x.fillStyle = hot ? "#2a1404" : "#fff"; x.font = `${o.bold === false ? 500 : 800} ${o.size || 30}px "Hanken Grotesk", sans-serif`;
+    x.textAlign = o.left ? "left" : "center"; x.textBaseline = "middle";
+    x.fillText(text, tx, o.sub ? Y + H*.37 : Y + H/2 + 1, W - (tx - X) - 14);
+    if (o.sub){ x.font = `500 ${Math.min(21, (o.size || 30)*.82)}px "Hanken Grotesk", sans-serif`; x.fillStyle = hot ? "rgba(58,30,4,.85)" : "rgba(255,226,170,.62)"; x.fillText(o.sub, tx, Y + H - 16, W - (tx - X) - 14); }
+    this.regions.push({id, X, Y, W, H, fn}); if (o.hold) this.regions[this.regions.length - 1].hold = o.hold;
+  },
+  /* the panel itself: a dark velvet backdrop, a soft spotlight, a gold frame, and a neon marquee title */
+  frame(){
+    const x = this.x, W = this.W, H = this.H;
+    this.rr(x, 4, 4, W - 8, H - 8, 30);
+    const bg = x.createLinearGradient(0, 0, W*.4, H); bg.addColorStop(0, "rgba(34,10,40,.97)"); bg.addColorStop(.55, "rgba(16,8,16,.97)"); bg.addColorStop(1, "rgba(30,10,6,.97)"); x.fillStyle = bg; x.fill();
+    x.save(); this.rr(x, 4, 4, W - 8, H - 8, 30); x.clip();
+    const sp = x.createRadialGradient(W*.7, -40, 10, W*.7, -40, H*.9); sp.addColorStop(0, "rgba(255,190,90,.22)"); sp.addColorStop(1, "rgba(255,190,90,0)"); x.fillStyle = sp; x.fillRect(0, 0, W, H);
+    const sp2 = x.createRadialGradient(0, H, 10, 0, H, H*.8); sp2.addColorStop(0, "rgba(255,60,170,.14)"); sp2.addColorStop(1, "rgba(255,60,170,0)"); x.fillStyle = sp2; x.fillRect(0, 0, W, H);
+    // a fine art-deco line under the header
+    const ln = x.createLinearGradient(0, 0, W, 0); ln.addColorStop(0, "rgba(255,194,26,0)"); ln.addColorStop(.2, "rgba(255,194,26,.6)"); ln.addColorStop(.8, "rgba(255,194,26,.6)"); ln.addColorStop(1, "rgba(255,194,26,0)"); x.fillStyle = ln; x.fillRect(24, 76, W - 48, 2);
+    x.restore();
+    x.save(); this.rr(x, 4, 4, W - 8, H - 8, 30); x.lineWidth = 3; x.strokeStyle = "rgba(255,194,26,.75)"; x.shadowColor = "rgba(255,170,40,.8)"; x.shadowBlur = 16; x.stroke(); x.restore();
+    this.rr(x, 11, 11, W - 22, H - 22, 24); x.lineWidth = 1; x.strokeStyle = "rgba(255,194,26,.25)"; x.stroke();
+  },
+  neon(t, X, Y, size, col = "#ffcf3a", glow = "rgba(255,150,30,.9)"){
+    const x = this.x; x.save(); x.font = `italic 900 ${size}px "Hanken Grotesk", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.shadowColor = glow; x.shadowBlur = 18;
+    x.fillStyle = col; x.fillText(t, X, Y); x.shadowBlur = 6; x.fillText(t, X, Y); x.shadowBlur = 0; x.lineWidth = 1; x.strokeStyle = "rgba(255,255,255,.55)"; x.strokeText(t, X, Y); const w = x.measureText(t).width; x.restore(); return w; },
+  chip(t, X, Y, col, bgc){ const x = this.x; x.font = '800 16px "Hanken Grotesk", sans-serif'; const w = x.measureText(t).width + 22; this.rr(x, X, Y - 12, w, 24, 12); x.fillStyle = bgc; x.fill(); x.lineWidth = 1.2; x.strokeStyle = col; x.stroke(); x.fillStyle = col; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText(t, X + 11, Y + 1); return w; },
   text(t, X, Y, size, col = "#fff", w = 600, align = "left", max){ VRMenu.text.call(this, t, X, Y, size, col, w, align, max); },
   wrap(t, X, Y, size, maxW, col = "rgba(255,255,255,.85)", lh = 1.3, w = 500){
     const x = this.x; x.font = `${w} ${size}px "Hanken Grotesk", sans-serif`; let line = "", y = Y;
@@ -14077,11 +14364,12 @@ const Mogul = {
     if (!this.x) return;
     const x = this.x, W = this.W, H = this.H; this.regions = [];
     x.clearRect(0, 0, W, H);
-    this.rr(x, 4, 4, W - 8, H - 8, 30); x.fillStyle = "rgba(16,10,8,.95)"; x.fill(); x.lineWidth = 3; x.strokeStyle = "rgba(255,194,26,.55)"; x.stroke();
+    this.frame();
     const d = this.d();
-    // header: wallet, title, the close button
-    this.text("NIGHTCLUB MOGUL", 92, 40, 24, "#ffc21a", 800);
-    this.text(`${this.money(d.cash)}  ·  ${this.title(d)}  ·  Night ${d.day}`, 345, 40, 21, "rgba(255,255,255,.8)", 600, "left", 300);
+    // header: a neon marquee, then wallet / rank / night as badges, then the close button
+    this.neon("NIGHTCLUB MOGUL", 176, 27, 24); let hx = 176; const maxX = W - 420;
+    for (const [t, col, bgc] of [[this.money(d.cash), "#7dffb0", "rgba(40,160,90,.18)"], [this.title(d), "#ffd87a", "rgba(255,194,26,.14)"], ["Night " + d.day, "#ffb0e8", "rgba(255,80,200,.14)"]]){
+      this.x.font = '800 16px "Hanken Grotesk", sans-serif'; if (hx + this.x.measureText(t).width + 22 > maxX) break; hx += this.chip(t, hx, 55, col, bgc) + 7; }
     this.btn("mx", W - 84, 14, 62, 52, "✕", () => this.close(), {size: 28});
     if (this.view !== "menu") this.btn("mback", W - 236, 14, 140, 52, "◀ Menu", () => this.toMenu(), {size: 22});
     if (this.view !== "empire" && !(this.view === "game" && this.game)) this.btn("hemp", W - 236 - 168, 14, 160, 52, "👑 Empire", () => this.empire(), {size: 22, primary: true});
@@ -14676,7 +14964,7 @@ Object.assign(Mogul, {
     if (K.face) { this.face(K.face, W - 130, Y + 10, 90); }
     if (K.type === "info"){ this.btn("knext", 28, Math.max(y + 10, this.H - 160), 260, 62, K.btn || "Next ▶", () => this.kitEnd(g, null), {primary: true, size: 24}); }
     else if (K.type === "choice"){ K.options.forEach((o, i) => { const by = y + 10 + i*74; const picked = K.picked === i;
-        this.btn("k" + i, 28, by, W - 56, 64, o.t, () => { if (K.picked !== undefined) return; K.picked = i; this.say(o.fb || (o.s >= 70 ? "Good call." : "Hmm, not the best move."), o.s < 50); setTimeout(() => { if (g.kit === K) this.kitEnd(g, o.s); }, 1500); }, {left: true, size: 21, on: picked}); });
+        this.btn("k" + i, 28, by, W - 56, 64, o.t, () => { if (K.picked !== undefined) return; K.picked = i; try{ o.fn && o.fn(); }catch(e){} this.say(o.fb || (o.s >= 70 ? "Good call." : "Hmm, not the best move."), o.s != null && o.s < 50); setTimeout(() => { if (g.kit === K) this.kitEnd(g, o.s); }, 1500); }, {left: true, size: 21, on: picked}); });
       if (K.time && K.picked === undefined) this.bar(28, this.H - 110, W - 56, 14, 1 - K.t/K.time, "#ff8a7a"); }
     else if (K.type === "timing"){ const bx = 60, bw = W - 120, by = y + 30; this.bar(bx, by, bw, 34, 0); const zx = bx + bw*(K.zc - (K.zw || .16)/2);
       this.rr(x, zx, by, bw*(K.zw || .16), 34, 10); x.fillStyle = "rgba(58,208,122,.6)"; x.fill(); x.fillStyle = "#fff"; x.fillRect(bx + bw*K.pos - 4, by - 10, 8, 54);
@@ -15100,17 +15388,64 @@ const Fight = {
   impact(wp, pow = 1, word, kind = "hit"){
     const T = THREE, L = Lounge, add = (tex, sc, life, rise, add) => { const sp = new T.Sprite(new T.SpriteMaterial({map: tex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false})); sp.renderOrder = 999; sp.position.copy(wp); sp.scale.setScalar(sc*.3); L.scene.add(sp); this.fxs.push({sp, t: 0, life, sc, rise}); return sp; };
     add(this.tex("*"), .55 + .25*pow, .26, 0); add(this.tex("o"), .35, .35, 0);
+    try{ this.fxHit(wp, pow, kind); }catch(e){}
     if (word){ const sp = add(this.tex(word), .95 + .2*pow, .75, .55); sp.scale.set(.5, .25, 1); sp.userData.word = true; sp.position.x += (Math.random() - .5)*.2; }
     try{ L.burst(wp, 8 + Math.round(pow*5), "foam"); }catch(e){}
     try{ this.snd(kind === "slam" ? "slam" : "hit", 0, pow); }catch(e){}
     if (!(L.renderer && L.renderer.xr.isPresenting)) this.shake = Math.max(this.shake, .012*pow + (kind === "slam" ? .03 : 0));
     this.hold(60 + 50*pow);
   },
+  /* ---------- extra punch: a shockwave, flying sparks, a flash on screen, and a stage light over the fight ---------- */
+  sparks: [], waves: [], flash: 0, hurt: 0,
+  gradTex(kind){ const k = "_g" + kind; if (this[k]) return this[k]; const [c, x] = Tex.canvas(128, 128);
+    if (kind === "ring"){ const g = x.createRadialGradient(64, 64, 30, 64, 64, 64); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.55, "rgba(255,255,255,.05)"); g.addColorStop(.8, "rgba(255,255,255,1)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+    else if (kind === "spark"){ const g = x.createLinearGradient(0, 64, 128, 64); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.7, "rgba(255,240,200,.9)"); g.addColorStop(1, "rgba(255,255,255,1)"); x.fillStyle = g; x.fillRect(0, 56, 128, 16); }
+    else if (kind === "pool"){ const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(255,255,255,.9)"); g.addColorStop(.5, "rgba(255,255,255,.35)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+    else if (kind === "cone"){ const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, "rgba(255,255,255,.9)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const h = x.createLinearGradient(0, 0, 128, 0); h.addColorStop(0, "rgba(0,0,0,1)"); h.addColorStop(.5, "rgba(0,0,0,0)"); h.addColorStop(1, "rgba(0,0,0,1)"); x.globalCompositeOperation = "destination-out"; x.fillStyle = h; x.fillRect(0, 0, 128, 128); }
+    return this[k] = Tex.make(c); },
+  fxHit(wp, pow, kind){
+    const T = THREE, L = Lounge, slam = kind === "slam", block = kind === "block";
+    const col = block ? 0x7ad8ff : slam ? 0xffa040 : 0xfff0c8;
+    const w = new T.Sprite(new T.SpriteMaterial({map: this.gradTex("ring"), color: col, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false}));
+    w.position.copy(wp); w.scale.setScalar(.05); w.renderOrder = 998; L.scene.add(w); this.waves.push({o: w, t: 0, life: block ? .25 : .35, size: (block ? .5 : .9)*(.7 + pow*.35)});
+    if (!block){ const n = Math.min(18, 7 + Math.round(pow*4));
+      for (let i = 0; i < n; i++){ const sp = new T.Sprite(new T.SpriteMaterial({map: this.gradTex("spark"), color: i % 3 ? 0xffd070 : 0xffffff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false}));
+        sp.position.copy(wp); sp.scale.set(.14, .03, 1); L.scene.add(sp);
+        const v = new T.Vector3(Math.random() - .5, Math.random()*.9 + .1, Math.random() - .5).normalize().multiplyScalar(2.2 + Math.random()*2.5*pow);
+        this.sparks.push({o: sp, v, t: 0, life: .3 + Math.random()*.3}); } }
+    if (!(L.renderer && L.renderer.xr.isPresenting)) this.flash = Math.max(this.flash, block ? .25 : Math.min(1, .35 + pow*.25));
+  },
+  hurtFlash(){ this.hurt = 1; },
+  fxTick(dt){
+    const T = THREE, L = Lounge;
+    for (const w of this.waves){ w.t += dt; const k = w.t/w.life; w.o.scale.setScalar(w.size*(.15 + k*1.1)); w.o.material.opacity = Math.max(0, 1 - k); }
+    for (const s of this.sparks){ s.t += dt; s.v.y -= 6*dt; s.o.position.addScaledVector(s.v, dt); s.o.material.opacity = Math.max(0, 1 - s.t/s.life);
+      // stretch along the direction of travel as seen on screen
+      try{ const a = s.o.position.clone().project(L.camera), b = s.o.position.clone().add(s.v.clone().multiplyScalar(.02)).project(L.camera); s.o.material.rotation = Math.atan2((b.y - a.y), (b.x - a.x)*(L.camera.aspect || 1)); }catch(e){} }
+    const dead = x => { if (x.t >= x.life){ L.scene.remove(x.o); x.o.material.dispose(); return false; } return true; };
+    if (this.waves.length) this.waves = this.waves.filter(dead); if (this.sparks.length) this.sparks = this.sparks.filter(dead);
+    this.flash = Math.max(0, this.flash - dt*4); this.hurt = Math.max(0, this.hurt - dt*1.8);
+    const u = L.finalPass && L.finalPass.uniforms; if (u && u.flash){ u.flash.value = this.flash; u.hurt.value = this.hurt; }
+    const A = this.arenaG; if (A){ const tt = performance.now()/1000; A.userData.k = Math.min(1, (A.userData.k || 0) + dt*1.5); const k = A.userData.k;
+      A.userData.cone.material.opacity = .14*k; A.userData.pool.material.opacity = .55*k*(.92 + .08*Math.sin(tt*2.3));
+      const d = A.userData.dust, pa = d.geometry.attributes.position; for (let i = 0; i < pa.count; i++){ let y = pa.getY(i) + dt*.06*(1 + (i % 3)*.4); if (y > 3.6) y = .2; pa.setY(i, y); pa.setX(i, pa.getX(i) + Math.sin(tt*.6 + i)*.002); } pa.needsUpdate = true; d.material.opacity = .5*k; }
+  },
+  /* a warm stage light over the fight: a visible beam, a pool of light on the floor and dust drifting in it (no real light, so nothing has to recompile) */
+  arena(at){ this.arenaOff(); const T = THREE, L = Lounge, g = new T.Group(); g.position.set(at.x, at.y, at.z);
+    const add = (m) => { m.renderOrder = 5; g.add(m); return m; };
+    const cone = add(new T.Mesh(new T.CylinderGeometry(.25, 2.4, 4.6, 32, 1, true), new T.MeshBasicMaterial({map: this.gradTex("cone"), color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, toneMapped: false}))); cone.position.y = 2.3;
+    const pool = add(new T.Mesh(new T.PlaneGeometry(5, 5).rotateX(-Math.PI/2), new T.MeshBasicMaterial({map: this.gradTex("pool"), color: 0xffc890, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false}))); pool.position.y = .02;
+    const n = 140, pos = new Float32Array(n*3); for (let i = 0; i < n; i++){ const r = Math.sqrt(Math.random())*1.8, a = Math.random()*Math.PI*2; pos[i*3] = Math.cos(a)*r; pos[i*3 + 1] = .2 + Math.random()*3.4; pos[i*3 + 2] = Math.sin(a)*r; }
+    const dg = new T.BufferGeometry(); dg.setAttribute("position", new T.BufferAttribute(pos, 3));
+    const dust = new T.Points(dg, new T.PointsMaterial({map: L.glowT, color: 0xffe2b8, size: .016, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false})); g.add(dust);
+    g.userData = {cone, pool, dust, k: 0}; L.scene.add(g); this.arenaG = g; },
+  arenaOff(){ const g = this.arenaG; if (!g) return; this.arenaG = null; Lounge.scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); },
   hold(ms){ this.slow = .08; clearTimeout(this._ht); this._ht = setTimeout(() => { this.slow = 1; }, ms); },
   tick(dt){
     for (const f of this.fxs){ f.t += dt; const k = f.t/f.life, sp = f.sp; sp.material.opacity = Math.max(0, 1 - k*k); if (sp.userData.word){ const s = Math.min(1, k*8)*f.sc; sp.scale.set(s, s*.5, 1); } else sp.scale.setScalar(f.sc*(.3 + Math.min(1, k*3)*.7)); if (f.rise) sp.position.y += f.rise*dt; }
     if (this.fxs.length && this.fxs.some(f => f.t >= f.life)){ for (const f of this.fxs) if (f.t >= f.life){ Lounge.scene.remove(f.sp); f.sp.material.dispose(); } this.fxs = this.fxs.filter(f => f.t < f.life); }
     if (this.duels.length) this.duelTick(dt);
+    try{ this.fxTick(dt); }catch(e){}
   },
   /* ---------- two characters going at it (the bouncer's fight, bar scuffles) ---------- */
   duel(a, b, o = {}){
@@ -15161,6 +15496,7 @@ Mogul.GAMES.brawl = {
     this.cam3 = !m.vr(); this.comboI = 0; this.comboT = -9; this.queued = null; this.slamCd = 0; this.dead = false; this.pko = null; this.dodgeDir = 1;
     if (this.cam3){ try{ L.standing = true; }catch(e){} this.makeAvatar(); this.mkPad(); if (m.box) m.box.hidden = true; }
     this.buildProps();
+    try{ const c = this.at(0, 1.6); Fight.arena({x: c.x, y: this.anchor.y, z: c.z}); }catch(e){}
     if (s.train) this.steps = [
       {say: "Hold 🛡 Block (or Space) to raise your guard.", vr: "Raise both hands in front of your face to guard.", done: g => g.guardT > .8},
       {say: "Block a punch: when you see the red ring, keep your guard up.", vr: "When the red ring appears, keep your hands up.", done: g => g.blocks >= 1},
@@ -15262,7 +15598,8 @@ Mogul.GAMES.brawl = {
     const lines = joining ? ["🍻 Hey! That's my buddy!", "😤 Nobody touches my boy!", "🤪 I wanna fight too!"] : ["😠 You lookin' at me?", "🤬 Who spilled my drink?!", "🥴 You wanna go, pal?", "😤 Outside, now!"];
     const f = {sl, baseY: sl.p.position.y, hp: m.shift.train ? 5 : 3 + Math.floor(m.shift.lv/4), st: "walk", t: 0, cd: 1.2, home: null, ang: 0, sway: Math.random()*6};
     m.bubble(sl, lines[Math.floor(Math.random()*lines.length)], "#ff5a4a"); if (joining) m.say("🍻 His buddy just jumped in!", true);
-    f.ring = new T.Mesh(new T.RingGeometry(.35, .5, 32).rotateX(-Math.PI/2), new T.MeshBasicMaterial({color: 0xff3030, transparent: true, opacity: 0, toneMapped: false, depthWrite: false})); sl.p.add(f.ring); f.ring.position.y = .03;
+    f.ring = new T.Mesh(new T.PlaneGeometry(1.25, 1.25).rotateX(-Math.PI/2), new T.MeshBasicMaterial({map: Fight.gradTex("ring"), color: 0xff3030, transparent: true, opacity: 0, toneMapped: false, depthWrite: false, blending: T.AdditiveBlending})); sl.p.add(f.ring); f.ring.position.y = .03;
+    f.ring.onBeforeRender = () => { const o = f.ring.material.opacity; f.ring.scale.setScalar(1 + (o > .05 ? .1*Math.sin(performance.now()/70) : 0)); };
     sl.fx = null; f.kind = "jab"; this.foes.push(f); this.spreadFoes(); },
   spreadFoes(){ const live = this.foes.filter(f => !f.down), n = live.length; live.forEach((f, i) => { f.ang = n === 1 ? 0 : (i/(n - 1) - .5)*1.5; }); },
   target(){ const live = this.foes.filter(f => !f.down); if (!live.length) return null; const open = live.filter(f => f.st === "open" || f.st === "stagger"); const pool = open.length ? open : live;
@@ -15304,6 +15641,8 @@ Mogul.GAMES.brawl = {
     // cartoon stars circling his head
     const st = f.stars = new T.Group(); for (let i = 0; i < 4; i++){ const s = new T.Sprite(new T.SpriteMaterial({map: this.starTex(), transparent: true, depthWrite: false})); s.scale.setScalar(.16); st.add(s); } Lounge.scene.add(st);
     try{ this.bonk(); }catch(e){}
+    try{ Fight.hold(420); const wp = f.sl.p.getWorldPosition(new T.Vector3()); wp.y += .05; Fight.fxHit(wp.clone().setY(wp.y + 1.1), 2.2, "slam");
+      const fl = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI/2), new T.MeshBasicMaterial({map: Fight.gradTex("ring"), color: 0xffc070, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false})); fl.position.copy(wp); Lounge.scene.add(fl); Fight.waves.push({o: fl, t: 0, life: .6, size: 3.2}); }catch(e){}
     this.spreadFoes(); this.spawnT = Math.min(this.spawnT, 1.6);
     if (!m.shift.train && this.kos >= this.total && !this.foes.some(x => !x.down)) setTimeout(() => { if (m.game === this) m.endGame(this.kos >= 5 ? "You cleared the whole bar. Legendary." : "You cleared the bar. Security wants to hire you."); }, 2200); },
   starTex(){ if (this._starT) return this._starT; const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.font = "48px serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("⭐", 32, 34); return this._starT = new THREE.CanvasTexture(c); },
@@ -15378,7 +15717,7 @@ Mogul.GAMES.brawl = {
           if (dodged){ this.dodges++; m.say("Dodged!"); try{ Fight.snd("whoosh"); }catch(e){} }
           else if (this.guard()){ this.blocks++; m.say("🛡 Blocked!"); try{ L.xrCtls.forEach(c => L.haptic(c, .4, 50)); }catch(e){} Fight.impact(hitPos, .5, null, "block"); if (av) Fight.react(av, "block", {push: dirIn}); try{ Fight.snd("block"); }catch(e){} }
           else { this.hp--; m.hurtFlash(); m.say(`Ouch! ${this.hp} ❤️ left`, true); try{ L.xrCtls.forEach(c => L.haptic(c, 1, 120)); }catch(e){}
-            Fight.impact(hitPos, 1.2, this.WORDS[rk], "hit"); if (av) Fight.react(av, rk, {push: dirIn}); Fight.shake = Math.max(Fight.shake, .035);
+            Fight.impact(hitPos, 1.2, this.WORDS[rk], "hit"); if (av) Fight.react(av, rk, {push: dirIn}); Fight.shake = Math.max(Fight.shake, .035); Fight.hurtFlash();
             if (this.hp <= 0){ m.score(Math.round(this.kos/this.total*70)); this.dead = true; this.pko = {t: 0, dir: dirIn.clone().multiplyScalar(1)};
               if (av && av.fx){ Fight.cancel(av); av.fx.ko = true; Fight.react(av, "ko"); this.pko.q0 = av.p.quaternion.clone(); }
               setTimeout(() => { if (m.game === this) m.endGame("You got knocked down. Train some more!"); }, av ? 1700 : 500); return; } } }
@@ -15417,7 +15756,7 @@ Mogul.GAMES.brawl = {
     m.btn("drk", 28 + (bw4 + 12)*3, Y, bw4, 70, this.courage > 0 ? "🥴 Brave…" : this.shot && this.shot.visible ? "🥃 Courage" : "🥃 Next…", () => this.drink(), {size: 22, on: this.courage > 0});
     m.text("Keys: Space block · A / D dodge · J combo · K kick · L slam · T throw · Q courage", W/2, Y + 100, 18, "rgba(255,255,255,.5)", 500, "center");
   },
-  end(){ const m = this.m, L = Lounge; for (const f of this.foes || []){ if (f.stars) L.scene.remove(f.stars); Fight.off(f.sl); if (!f.gone) m.despawn(f.sl); } this.foes = [];
+  end(){ const m = this.m, L = Lounge; try{ Fight.arenaOff(); }catch(e){} for (const f of this.foes || []){ if (f.stars) L.scene.remove(f.stars); Fight.off(f.sl); if (!f.gone) m.despawn(f.sl); } this.foes = [];
     if (this.avatar){ Fight.off(this.avatar); m.despawn(this.avatar); this.avatar = null; } if (this.cam3){ try{ L.camera.position.x = 0; L.camera.position.z = 0; L.standing = false; L.camLift = 0; L.pitch = -.05; for (const sl of L.slots || []) if (sl.hidFight){ sl.hidFight = false; sl.p.visible = true; } }catch(e){} this.cam3 = false; this.rmPad(); if (m.box && !m.vr() && m.on) m.box.hidden = false; }
     L.camRoll = 0; try{ L.renderer.domElement.style.filter = ""; }catch(e){}
     for (const c of L.xrCtls || []) if (c.userData.holding && this.props && this.props[0] && (function inside(q, r){ for (; q; q = q.parent) if (q === r) return true; return false; })(c.userData.holding, this.props[0])) try{ L.grabEnd(c); }catch(e){}
@@ -15907,7 +16246,7 @@ Mogul.GAMES.dance = Mogul.scripted({
 });
 Mogul.GAMES.escape = Mogul.scripted({
   anyWorld: true, well: true, world: "escape", panelSide: .9, peek: true,
-  howTo: ["You're locked in a study. Every game picks different puzzles from the room: the painting, the lamps, the blackboard, the typewriter, the clock, the globe, the treasure chest, plus riddles and the professor's quiz.", "On each puzzle, tap 🔍 Show me the clue: you'll walk right up to it. Tap 🧩 Back to the puzzle to answer.", "Some puzzles have a timer. Pick the vault lock at the end.", "Get at least half right to escape."],
+  howTo: ["Pick a room (the Professor's Study, the Midnight Heist or the Haunted Manor). A 12-minute LED clock counts down on the wall, and every puzzle you solve pops a padlock off the vault door.", "Puzzles come from all over the room: a blacklight message on the rug, numbered books, a Morse-code lamp, a treasure map for the directional lock, an alarm panel's wires, the painting, the lamps, the blackboard, the typewriter, the clock, the globe and the chest, plus riddles and the professor's quiz.", "On each puzzle, tap 🔍 Show me the clue: you'll walk right up to it. Tap 🧩 Back to the puzzle to answer.", "Some puzzles have a timer. Pick the vault lock at the end.", "Get at least half right to escape."],
   vrTip: "Walk up to the clues: the painting and blackboard on the back wall, the lamps on the shelf, the typewriter on the desk, the clock, the globe and the chest.",
   make(s){
     const A = Lounge.esApi, pick = a => a[Math.floor(Math.random()*a.length)], sh = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
@@ -15937,21 +16276,73 @@ Mogul.GAMES.escape = Mogul.scripted({
       chest(){ const a = 2 + Math.floor(Math.random()*8), b = 2 + Math.floor(Math.random()*9); setups.push(() => A.chest(a, b));
         return {type: "match", title: "The treasure chest", text: "The chest's lock has a picture puzzle on its lid. Each shape stands for a number.", time: 75, decay: 1, log: "Shape math", cash: 40, look: {at: [3.0, .6, -2.6], from: [2.2, -.9]},
           rounds: [{q: "What number is the ■ square?", correct: String(b), options: n4(String(b), () => String(Math.max(1, b + Math.floor(Math.random()*9) - 4)))}]}; },
+      uv(){ const word = pick(words.filter(w => w.length >= 4 && w.length <= 7)); setups.push(() => A.uv(false, word));
+        return {type: "match", title: "The blacklight", text: "Someone wrote on the rug in invisible ink. The game master just switched the UV blacklight on: look at the floor!", time: 60, decay: 1, log: "Blacklight", cash: 40, look: {at: [0, .1, -4.4], from: [0, -1.2]}, hint: "Look DOWN at the rug in the middle of the room. The glowing word is the answer.",
+          before: () => A.uv(true), after: () => A.uv(false),
+          rounds: [{q: "What word glows under the blacklight?", correct: word, options: n4(word, () => pick(words))}]}; },
+      books(){ const nums = [0, 1, 2, 3].map(() => 1 + Math.floor(Math.random()*9)), order = sh([0, 1, 2, 3]), names = ["red", "yellow", "green", "blue"], code = order.map(i => nums[i]).join("");
+        setups.push(() => A.books(nums));
+        return {type: "match", title: "The bookcase", text: `Four books stick out of the bookcase on the left wall, each with a number on its spine. Read them in this order: ${order.map(i => names[i]).join(", ")}.`, time: 75, decay: 1, log: "Bookcase code", cash: 40, look: {at: [-4.4, 1.25, -2.8], from: [-2.6, -2.4]}, hint: "Colors first, numbers second: find the red book's number, then the next color in the list.",
+          rounds: [{q: "What is the 4-digit code?", correct: code, options: n4(code, () => sh(code.split("")).join(""))}]}; },
+      morse(){ const W3 = ["SOS", "KEY", "MAP", "OWL", "SUN", "DOG", "CAT", "BOX", "HAT", "RED", "AIR", "TOY"], word = pick(W3), M2 = Lounge.esMORSE, chart = [...new Set(word + "ETAIONS")].slice(0, 7).map(c => `${c} ${M2[c].replace(/\./g, "•").replace(/-/g, "—")}`).join("   ");
+        setups.push(() => A.morse(null));
+        return {type: "match", title: "The flickering lamp", text: `The desk lamp is blinking in Morse code: short flash = •, long flash = —. Watch it spell a 3-letter word, then it pauses and repeats. Chart: ${chart}`, time: 120, decay: 1, log: "Morse code", cash: 45, look: {at: [-1.6, 1.0, -8.3], from: [-1.6, -6.4]}, hint: "Count the flashes between the pauses. Three short flashes is S, three long ones is O.",
+          before: () => A.morse(word), after: () => A.morse(null),
+          rounds: [{q: "Which word is the lamp spelling?", correct: word, options: n4(word, () => pick(W3))}]}; },
+      map(){ const D = {U: [0, -1, "↑"], D: [0, 1, "↓"], L: [-1, 0, "←"], R: [1, 0, "→"]}; let path, moves;
+        for (let g2 = 0; g2 < 80; g2++){ let c = Math.floor(Math.random()*5), r = Math.floor(Math.random()*5); path = [[c, r]]; moves = []; const seen = new Set([c + "," + r]); let ok = true;
+          for (let k = 0; k < 4 + Math.floor(Math.random()*2); k++){ const opts = Object.keys(D).filter(d => { const nc = c + D[d][0], nr = r + D[d][1]; return nc >= 0 && nc < 5 && nr >= 0 && nr < 5 && !seen.has(nc + "," + nr) && d !== moves[moves.length - 1]; }); if (!opts.length){ ok = false; break; } const d = pick(opts); c += D[d][0]; r += D[d][1]; seen.add(c + "," + r); path.push([c, r]); moves.push(d); }
+          if (ok) break; }
+        // collapse straight runs into one arrow, the way a directional lock reads
+        const seq = moves.filter((d, i) => d !== moves[i - 1]).map(d => D[d][2]).join(" "); setups.push(() => A.map(path));
+        const alt = () => { const a = seq.split(" "); const i = Math.floor(Math.random()*a.length); a[i] = pick(["↑", "↓", "←", "→"].filter(x => x !== a[i])); return a.join(" "); };
+        return {type: "match", title: "The treasure map", text: "A treasure map lies on the desk. Follow the dotted path from the blue star to the red X. Each time the path turns, that's one push on the directional lock.", time: 90, decay: 1, log: "Directional lock", cash: 45, look: {at: [-3.05, .84, -7.95], from: [-3.0, -6.6]}, hint: "Top of the map is north (↑). Write down the direction each time the path changes direction.",
+          rounds: [{q: "Which arrow sequence opens the lock?", correct: seq, options: n4(seq, alt)}]}; },
+      wires(){ const C = ["red", "blue", "yellow", "white", "black"], cols = Array.from({length: 5}, () => pick(C)), last = (c) => cols.lastIndexOf(c), n = c => cols.filter(x => x === c).length; let ans, why;
+        if (!n("red")){ ans = 1; why = "No red wires, so cut the 2nd wire."; }
+        else if (cols[4] === "white"){ ans = 4; why = "The last wire is white, so cut the last wire."; }
+        else if (n("blue") > 1){ ans = last("blue"); why = "More than one blue wire, so cut the last blue one."; }
+        else { ans = 0; why = "None of the other rules apply, so cut the 1st wire."; }
+        setups.push(() => A.wires(cols));
+        return {type: "choice", title: "The alarm panel", text: "Disarm the alarm on the front wall (by the big screen). Rules, checked top to bottom: ① No red wires? Cut the 2nd wire. ② Otherwise, last wire white? Cut the last wire. ③ Otherwise, more than one blue? Cut the last blue wire. ④ Otherwise cut the 1st wire.", time: 90, log: "Alarm wires", cash: 45, look: {at: [3.9, 1.45, .9], from: [3.0, -1.6]}, hint: "Check the rules in order and stop at the first one that's true.",
+          options: cols.map((c, i) => ({t: `✂ Wire ${i + 1} (${c})`, s: i === ans ? 100 : 0, fb: i === ans ? "Snip! The alarm goes quiet." : "BZZZT! " + why}))}; },
       riddle(){ const rd = QB.pick("riddle", 1)[0]; return {type: "choice", title: "A riddle on the door", text: rd[0], log: "Riddle", cash: 30, options: sh([rd[1], ...rd.slice(2, 4)]).map(t => ({t, s: t === rd[1] ? 100 : 0, fb: t === rd[1] ? "Yes!" : "Not quite."}))}; },
       safe(){ const gen = [QB.math, QB.sequence, QB.oddOne][Math.floor(Math.random()*3)].call(QB); return {type: "match", title: "The little safe", text: "A little safe under the desk has a puzzle on its dial.", time: 45, decay: 1, log: "Safe puzzle", cash: 30, rounds: [gen]}; },
       quiz(){ const q = QB.pick("brain", 1)[0]; return QB.choice(q, {title: "The professor's quiz card", log: "Trivia", cash: 30, time: 30}); }
     };
-    const room = sh(["painting", "lamps", "cipher", "typewriter", "clock", "globe", "chest"]).slice(0, 4), talk = sh(["riddle", "safe", "quiz", "quiz"]).slice(0, 2);
-    const order = sh([...room, ...talk]), stages = order.map(k => P[k]());
+    const room = sh(["painting", "lamps", "cipher", "typewriter", "clock", "globe", "chest", "uv", "books", "morse", "map", "wires"]).slice(0, 5), talk = sh(["riddle", "safe", "quiz"]).slice(0, 1);
+    const order = sh([...room, ...talk]), stages = order.map(k => P[k]()), total = stages.length;
+    // every puzzle: the game master's screen shows where you are, and a hint if you get stuck; solving it pops a padlock
+    this.solved = 0;
+    stages.forEach((st, i) => { const b0 = st.before, a0 = st.after;
+      st.before = () => { this.stageT = 0; this.hintShown = false; this.curHint = st.hint || "Read the puzzle again slowly. Tap 🔍 Show me the clue to walk right up to it."; try{ A.gm([{t: `Puzzle ${i + 1} of ${total}: ${st.title.replace(/^Puzzle \d+: /, "")}`, b: 1, s: 28}, {t: `🔓 ${this.solved} of ${total} solved`, c: "#7dffb0"}, {t: "Stuck? A hint appears here after 30 seconds.", c: "rgba(232,246,255,.6)", s: 22}]); }catch(e){} b0 && b0(); };
+      st.after = (sc) => { a0 && a0(sc); if (sc >= 50) this.solved++; try{ A.locks(Math.round(4*this.solved/total)); }catch(e){} }; });
+    const MISSIONS = {
+      study: {t: "🎓 The Professor's Study", story: "Professor Okafor locked his study and hid the vault code in his puzzles. Solve them before the clock runs out."},
+      heist: {t: "💰 The Midnight Heist", story: "You're inside the bank vault office and the silent alarm is flashing. Crack every lock before security arrives."},
+      haunted: {t: "👻 The Haunted Manor", story: "Midnight. The candles keep going out, and the house won't let you leave until you solve its riddles."}
+    };
+    const intro = {type: "info", title: "Locked in!", text: "", btn: "Start the clock ▶", before: () => { const M2 = MISSIONS[this.mission || "study"]; intro.text = `${M2.t}. ${M2.story} ${total} puzzles, 4 padlocks on the vault door, and a ${Math.round(this.limit/60)}-minute clock on the wall. The game master's screen (left wall) gives hints. On each puzzle, tap 🔍 Show me the clue to walk up to it.`; }};
     return [
-      {type: "info", title: "Locked in!", text: "The study door slammed shut. Six puzzles stand between you and the vault door, and the clues are hidden around the room. On each puzzle, tap 🔍 Show me the clue to walk up to it.", btn: "Start ▶", before: () => this.pre()},
+      {type: "choice", title: "Choose your room", text: "Real escape rooms have themes. Pick tonight's story: the puzzles change every time you play.", before: () => { this.pre(); this.limit = 12*60; this.left = null; A.timer(this.limit); },
+        options: Object.entries(MISSIONS).map(([k, M2]) => ({t: M2.t, s: null, fb: "Good choice. Let's go!", fn: () => { this.mission = k; A.mission(k); }}))},
+      Object.assign(intro, {after: () => { this.left = this.limit; }}),
       ...stages.map((st, i) => Object.assign(st, {title: `Puzzle ${i + 1}: ${st.title.replace(/^(The|A) /, m => m.toLowerCase())}`})),
-      {type: "timing", title: "Pick the lock", text: "The vault lock has a sweet spot. Tap when the pick is in the green zone.", count: 3, speed: .85, zw: .14, label: "PICK", log: "Lock", cash: 40, look: {at: [4.9, 1.1, -5.4], from: [2.6, -5.4]}}
+      {type: "timing", title: "Pick the lock", text: "Last step: the vault lock has a sweet spot. Tap when the pick is in the green zone.", count: 3, speed: .85, zw: .14, label: "PICK", log: "Lock", cash: 40, look: {at: [4.9, 1.1, -5.4], from: [2.6, -5.4]}, before: () => { try{ A.locks(4); A.gm([{t: "All padlocks are off!", b: 1, s: 30, c: "#7dffb0"}, {t: "Now pick the vault lock itself."}]); }catch(e){} }}
     ];
   },
   setup(){ try{ this.pre && this.pre(); }catch(e){} },
+  /* the wall clock counts down for real; the game master drops a hint when you've been stuck a while */
+  tick(dt){ const A = Lounge.esApi, m = this.m; if (!A || !m.shift || m.shift.over) return;
+    if (this.left != null){ const was = Math.ceil(this.left); this.left -= dt; const now = Math.ceil(this.left); if (now !== was){ try{ A.timer(this.left); }catch(e){} if (now === 60) m.say("⏰ One minute left!", true); }
+      if (this.left <= 0){ this.left = null; this.timeUp = true; try{ A.gm([{t: "⏰ TIME'S UP", b: 1, s: 34, c: "#ff7a6a"}, {t: "The door stays locked this time."}]); }catch(e){} m.endGame("⏰ The clock hit zero before the vault opened. The puzzles change every time: try again!"); return; } }
+    this.stageT = (this.stageT || 0) + dt;
+    if (this.stageT > 30 && !this.hintShown && this.curHint && this.left != null){ this.hintShown = true; try{ A.gm([{t: "💡 HINT", b: 1, s: 30, c: "#ffd87a"}, {t: this.curHint, s: 25}]); }catch(e){} m.say("💡 The game master sent a hint: check the screen on the left wall.", false); } },
+  end(){ try{ const A = Lounge.esApi; A.uv(false); A.morse(null); if (!this.timeUp) A.timer(this.left); }catch(e){} },
   outro(){ const m = this.m, sc = m.shift.scores.reduce((a, b) => a + b, 0)/Math.max(1, m.shift.scores.length);
-    if (sc >= 50){ try{ Lounge.esApi.open(true); Lounge.burst(new THREE.Vector3(4.2, 1.4, -5.4), 28); Wellness.tone(523, .5, "triangle", .2); }catch(e){} return "CLICK! The vault door swings open. You escaped! 🔓"; }
+    if (this.timeUp) return "⏰ Time's up. The door stays locked. Try again: the puzzles change every time. 🔐";
+    const left = this.left; this.left = null;
+    if (sc >= 50){ try{ Lounge.esApi.open(true); Lounge.esApi.locks(4); Lounge.esApi.gm([{t: "🎉 YOU ESCAPED!", b: 1, s: 36, c: "#7dffb0"}, {t: left != null ? `With ${Math.floor(left/60)}:${String(Math.floor(left % 60)).padStart(2, "0")} left on the clock.` : ""}]); Lounge.burst(new THREE.Vector3(4.2, 1.4, -5.4), 28); Wellness.tone(523, .5, "triangle", .2); }catch(e){} return `CLICK! The vault door swings open. You escaped${left != null ? ` with ${Math.floor(left/60)}:${String(Math.floor(left % 60)).padStart(2, "0")} to spare` : ""}! 🔓`; }
     return "Time's up. The door stays locked. Try again: the puzzles change every time. 🔐"; }
 });
 
@@ -18985,7 +19376,22 @@ const Screens = {
     });
     $("#scrStop").addEventListener("click", () => { const s = this.cur || this.main(); if (s.remote) return; this.stop(s); if (s.id === "main") Lounge.stopVideo(); else this.placard(s, ""); if (this.shared(s)) Party.act.screen.send({op: "stop", id: s.id}); $("#screenDlg").close(); });
     $("#btnScreens").addEventListener("click", () => this.open());
-  }
+    const box = $("#scrChannels"); if (box){ box.innerHTML = this.CHANNELS.map((c, i) => `<button type="button" data-ch="${i}">${esc(c.n)}<small>${esc(c.by)} · ${esc(c.g)}</small></button>`).join("");
+      box.addEventListener("click", e => { const b = e.target.closest("[data-ch]"); if (!b) return; const c = this.CHANNELS[+b.dataset.ch], s = this.cur || this.main();
+        if (s.remote){ toast("That screen belongs to the presenter."); return; }
+        const info = Links.parse("https://www.youtube.com/watch?v=" + c.id); if (!info){ toast("That channel isn't available right now."); return; }
+        this.showYouTube(s, info); $("#screenDlg").close(); toast(`📡 ${c.n} is on the screen.`); }); }
+  },
+  /* free 24/7 music video channels (checked: each one is live from the label that owns the music, and allows embedding) */
+  CHANNELS: [
+    {n: "🎧 lofi hip hop radio", by: "Lofi Girl", g: "Lo-fi hip-hop", id: "DWcJFNfaw9c"},
+    {n: "🌌 synthwave radio", by: "Lofi Girl", g: "Synthwave", id: "4xDzrJKXOOY"},
+    {n: "🌃 dark ambient radio", by: "Lofi Girl", g: "Ambient", id: "S_MOd40zlYU"},
+    {n: "🐾 Chillhop Radio", by: "Chillhop Music", g: "Jazzy hip-hop", id: "5yx6BWlEVcY"},
+    {n: "📚 lofi beats radio", by: "Chillhop Music", g: "Lo-fi hip-hop", id: "7NOSDKb0HlU"},
+    {n: "🎹 Jazz piano radio", by: "Cafe Music BGM", g: "Jazz", id: "Dx5qFachd3A"},
+    {n: "☕ Chill jazz café", by: "Cafe Music BGM", g: "Jazz", id: "neV3EPgvZ3g"}
+  ]
 };
 
 /* ================= Camera: photos and video recording in the app, the Stage, the Lounge and VR =================
