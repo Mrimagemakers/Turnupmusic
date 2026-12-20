@@ -7233,6 +7233,7 @@ const Lounge = {
     this.scene.environment = w.noEnv ? null : this.envTex;
     this.renderer.toneMappingExposure = w.exposure || 1.05;
     if (this.bloom) this.bloom.strength = w.bloom ?? .42;
+    try{ Vibe.onWorld(id, w); }catch(e){}
     if (this.mode !== "ar") this.placeScreen(...w.screen);
     this.applyMood();
     this.renderer.shadowMap.needsUpdate = true; try{ if (GFX.ready) setTimeout(() => { GFX.lightShadows(GFX.level === "ultra" ? 2048 : 1024); GFX.refresh(); }, 600); }catch(e){}
@@ -8677,18 +8678,37 @@ const Lounge = {
       this.bloom = new T.UnrealBloomPass(new T.Vector2(512, 512), .42, .52, .86); c.addPass(this.bloom);
       try{ const bm = this.bloom.materialCopy || this.bloom.blendMaterial; bm.blending = T.CustomBlending; bm.blendEquation = T.AddEquation; bm.blendSrc = T.SrcAlphaFactor; bm.blendDst = T.OneFactor; bm.blendSrcAlpha = T.ZeroFactor; bm.blendDstAlpha = T.OneFactor; bm.needsUpdate = true; }catch(e){}
       this.finalPass = new T.ShaderPass({
-        uniforms:{tDiffuse:{value:null}, exposure:{value:1}, holes:{value:0}, grade:{value:0}, time:{value:0}},
+        uniforms:{tDiffuse:{value:null}, exposure:{value:1}, holes:{value:0}, grade:{value:0}, time:{value:0}, vibe:{value:0}, warm:{value:0}, aspect:{value:1}},
         vertexShader:"varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-        fragmentShader:`uniform sampler2D tDiffuse; uniform float exposure; uniform float holes; uniform float grade; uniform float time; varying vec2 vUv;
+        fragmentShader:`uniform sampler2D tDiffuse; uniform float exposure; uniform float holes; uniform float grade; uniform float time; uniform float vibe; uniform float warm; uniform float aspect; varying vec2 vUv;
           vec3 tuRRT(vec3 v){ vec3 a = v*(v + 0.0245786) - 0.000090537; vec3 b = v*(0.983729*v + 0.4329510) + 0.238081; return a/b; }
           vec3 tuAces(vec3 color){
             const mat3 inM = mat3(vec3(0.59719,0.07600,0.02840), vec3(0.35458,0.90834,0.13383), vec3(0.04823,0.01566,0.83777));
             const mat3 outM = mat3(vec3(1.60475,-0.10208,-0.00327), vec3(-0.53108,1.10813,-0.07276), vec3(-0.07367,-0.00605,1.07602));
             color *= exposure/0.6; color = inM*color; color = tuRRT(color); color = outM*color; return clamp(color, 0.0, 1.0); }
           vec3 tuSRGB(vec3 c){ return mix(pow(c, vec3(0.41666))*1.055 - vec3(0.055), c*12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
-          void main(){ vec4 t = texture2D(tDiffuse, vUv); float a = holes > .5 ? step(.02, t.a) : 1.0; vec3 c = tuSRGB(tuAces(t.rgb));
+          /* Cinematic City look: sun-baked golden hour (warm = 1) or neon night (warm = 0). Split toning, lifted violet blacks,
+             vibrance, a soft film curve, haze glowing down from the sky, lens fringing at the edges, warm vignette and grain. */
+          vec3 tuVibe(vec3 c, vec2 uv){
+            float l = dot(c, vec3(.2126, .7152, .0722));
+            vec3 shT = mix(vec3(.04, -.005, .13), vec3(-.02, .05, .09), warm);     // shadows: violet (night) / teal (day)
+            vec3 hiT = mix(vec3(.10, -.015, .07), vec3(.07, .02, -.07), warm);  // highlights: hot pink (night) / orange-gold (day)
+            c += shT*(1.0 - smoothstep(0.0, .55, l))*vibe + hiT*smoothstep(.35, 1.0, l)*vibe;
+            float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+            c = mix(vec3(l), c, 1.0 + vibe*(.42*(1.0 - (mx - mn)) + .06));         // vibrance: lifts dull colours more than vivid ones
+            c = clamp(c, 0.0, 1.0); c = mix(c, c*c*(3.0 - 2.0*c), .32*vibe);         // film S-curve
+            vec3 lift = mix(vec3(.05, .02, .09), vec3(.05, .035, .06), warm); c = c*(1.0 - .06*vibe) + lift*.06*vibe*(1.0 + warm*.4);
+            vec3 haze = mix(vec3(1.0, .25, .62), vec3(1.0, .58, .30), warm);
+            float hz = smoothstep(.45, 1.1, uv.y)*(.07 + .06*warm)*vibe; c = 1.0 - (1.0 - c)*(1.0 - haze*hz);   // sky haze (screen blend)
+            vec2 d = (uv - .5)*vec2(aspect, 1.0); float v = dot(d, d);
+            c *= mix(vec3(1.0), mix(vec3(.55, .42, .72), vec3(.70, .48, .40), warm), smoothstep(.18, .95, v)*vibe);    // tinted vignette
+            return c; }
+          void main(){ vec4 t = texture2D(tDiffuse, vUv); float a = holes > .5 ? step(.02, t.a) : 1.0;
+            if (vibe > .01){ vec2 o = (vUv - .5)*.0045*vibe; t.r = texture2D(tDiffuse, vUv + o).r; t.b = texture2D(tDiffuse, vUv - o).b; }   // lens fringing toward the edges
+            vec3 c = tuSRGB(tuAces(t.rgb));
             c = (c - .35)*1.025 + .35; c = clamp(c,0.0,1.0);
-            if (grade > .5){ float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.12); c = (c - .5)*1.06 + .5; c += vec3(.012, .004, -.01)*(1.0 - l);
+            if (vibe > .01){ c = tuVibe(c, vUv); float n = fract(sin(dot(vUv*vec2(1271.3, 3117.7) + time, vec2(12.9898, 78.233)))*43758.5453); c = clamp(c + (n - .5)*.022*vibe, 0.0, 1.0); }
+            if (grade > .5 && vibe < .01){ float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.12); c = (c - .5)*1.06 + .5; c += vec3(.012, .004, -.01)*(1.0 - l);
               vec2 d = vUv - .5; c *= 1.0 - dot(d, d)*.55; float n = fract(sin(dot(vUv*vec2(1271.3, 3117.7) + time, vec2(12.9898, 78.233)))*43758.5453); c += (n - .5)*.018; c = clamp(c, 0.0, 1.0); }
             gl_FragColor = vec4(c*a, a); }`
       });
@@ -18417,13 +18437,55 @@ const Karaoke = {
 try{ Visuals.init(); }catch(e){ console.warn(e); }
 try{ Karaoke.init(); }catch(e){ console.warn(e); }
 
+/* ================= Cinematic City look =================
+   A sun-drenched, neon-soaked open-world mood: lighting, colour and atmosphere only.
+   Outdoor daytime worlds get golden hour; clubs and night cities get neon night; calm rooms get a gentle version.
+   On screens: a full colour grade with haze, glow, fringing and grain. In a headset (where screen effects are off for comfort)
+   the same mood comes from the world itself: tinted haze, sky light and a coloured rim light. */
+const Vibe = {
+  STYLE: {beach: "golden", yacht: "golden", harambee: "golden", rodeo: "golden", aspen: "golden",
+    club: "neon", concert: "neon", divebar: "neon", jazz: "neon", nyc: "neon", tokyo: "neon", rooftop: "neon", penthouse: "neon", reggae: "neon", madrid: "neon", tvshow: "neon", space: "neon", escape: "neon",
+    coffee: "soft", meditate: "soft", gym: "soft", dancestudio: "soft", wedding: "soft", aquarium: "soft", home: "soft"},
+  P: {golden: {warm: 1, k: 1, fog: 0xff8a5c, fogMix: .28, sky: 0xffa868, gnd: 0x2a5a74, hemiMix: .3, rim: 0xff7a3c, rimI: .35, rimPos: [-6, 3, -10], exp: -.04, bloom: 1.12},
+       neon:   {warm: 0, k: 1, fog: 0x5a1a7a, fogMix: .3, sky: 0xff4fb0, gnd: 0x1a3a7a, hemiMix: .28, rim: 0x36d4ff, rimI: .4, rimPos: [7, 2.5, -4], exp: .03, bloom: 1.3},
+       soft:   {warm: .65, k: .55, fog: 0xffa080, fogMix: .12, sky: 0xffc090, gnd: 0x3a4a6a, hemiMix: .14, rim: 0xffa070, rimI: .2, rimPos: [-5, 3, -6], exp: .02, bloom: 1.1}},
+  on(){ return store.get("vibe", true) !== false; },
+  init(){ if (this.rim || !window.THREE || !Lounge.scene) return; const T = THREE;
+    // one light that is always in the scene (intensity 0 when off), so turning the look on and off never rebuilds shaders
+    this.rim = new T.DirectionalLight(0xffffff, 0); this.rim.target.position.set(0, 1, 0); Lounge.scene.add(this.rim, this.rim.target);
+    if (Lounge.world) this.onWorld(Lounge.worldId, Lounge.world); },
+  set(on){ store.set("vibe", !!on); if (Lounge.world) this.onWorld(Lounge.worldId, Lounge.world); toast(on ? "🌴 Cinematic City look on: golden-hour sun, neon nights and hazy, glowing colour." : "Cinematic City look off. Original lighting is back."); },
+  onWorld(id, w){
+    const T = THREE, L = Lounge; if (!w || !T) return; if (!this.rim) this.init();
+    const st = this.STYLE[id] || "neon", p = this.P[st], on = this.on();
+    // haze colour
+    if (w.fog && id !== "rooftop" && id !== "home"){ if (!w.fogBase) w.fogBase = w.fog.color.clone(); w.fog.color.copy(w.fogBase); if (on) w.fog.color.lerp(new T.Color(p.fog), p.fogMix); }
+    // sky and ground light
+    w.group.traverse(o => { if (!o.isHemisphereLight) return; const u = o.userData;
+      if (!u.vSky){ u.vSky = o.color.clone(); u.vGnd = o.groundColor.clone(); u.vI = o.intensity; }
+      o.color.copy(u.vSky); o.groundColor.copy(u.vGnd); o.intensity = u.vI;
+      if (on){ o.color.lerp(new T.Color(p.sky), p.hemiMix); o.groundColor.lerp(new T.Color(p.gnd), p.hemiMix*1.2); o.intensity = u.vI*(1 + .1*p.k); } });
+    // coloured rim light from behind / the side: the glowing edge on people and props
+    if (this.rim){ this.rim.color.setHex(p.rim); this.rim.intensity = on ? p.rimI : 0; this.rim.position.set(...p.rimPos); }
+    // exposure and glow
+    const e0 = w.exposure || 1.05, b0 = w.bloom ?? .42;
+    L.renderer.toneMappingExposure = e0 + (on ? p.exp : 0);
+    if (L.bloom){ if (L.bloomTh0 === undefined) L.bloomTh0 = L.bloom.threshold; L.bloom.strength = on ? b0*p.bloom : b0; L.bloom.threshold = on ? Math.max(.8, L.bloomTh0 - .05) : L.bloomTh0; }
+    const u = L.finalPass && L.finalPass.uniforms; if (u && u.vibe){ u.vibe.value = on ? p.k : 0; u.warm.value = p.warm; }
+    this.style = st;
+  },
+  tick(){ const u = Lounge.finalPass && Lounge.finalPass.uniforms; if (u && u.aspect){ const c = Lounge.camera; if (c) u.aspect.value = c.aspect || 1; }
+    // keep the rim light near you so it lights whoever you're looking at
+    if (this.rim && this.rim.intensity > 0){ try{ const h = Lounge.headPos(); const p = this.P[this.style || "neon"].rimPos; this.rim.position.set(h.x + p[0], h.y + p[1], h.z + p[2]); this.rim.target.position.set(h.x, h.y - .6, h.z); this.rim.target.updateMatrixWorld(); }catch(e){} } }
+};
+
 const GFX = {
   LEVELS: {low: {name: "🔋 Battery saver", tip: "Smoothest on older phones: lower resolution, no glow effects."}, high: {name: "⚖️ Standard", tip: "The usual look."},
     ultra: {name: "💎 Ultra", tip: "Sharpest picture: extra resolution, smooth edges, live shadows from everyone, crisp textures, cinematic color and glow."}},
   level: "high", seen: new WeakSet(), fpsT: 0, frames: 0, slow: 0,
   strong(){ const gl = Lounge.renderer && Lounge.renderer.capabilities; return !Lounge.lowPower() && !!(gl && gl.isWebGL2) && (navigator.hardwareConcurrency || 4) >= 8 && (navigator.deviceMemory || 8) >= 8; },
   pick(){ if (store.get("crashGuard", 0) >= 1 && store.get("gfx", "auto") === "auto") return "low"; if (IS_TV && store.get("gfx", "auto") === "auto") return "low"; const s = store.get("gfx", "auto"); return s === "auto" ? (this.strong() ? "ultra" : Lounge.lowPower() && (navigator.deviceMemory || 8) <= 3 ? "low" : "high") : s; },
-  init(){ if (this.ready || !Lounge.renderer) return; this.ready = true; this.apply(this.pick(), true); this.ui(); },
+  init(){ if (this.ready || !Lounge.renderer) return; this.ready = true; this.apply(this.pick(), true); this.ui(); try{ Vibe.init(); }catch(e){} },
   set(lv){ store.set("gfx", lv); this.apply(lv); this.ui(); toast(`${this.LEVELS[lv].name} graphics on. ${this.LEVELS[lv].tip}`); },
   apply(lv, first){
     const L = Lounge, r = L.renderer, T = THREE; if (!r) return; this.level = lv; this.slow = 0;
@@ -18461,7 +18523,7 @@ const GFX = {
         for (const k of ["map", "normalMap", "roughnessMap", "emissiveMap"]){ const t = m[k]; if (t && t.isTexture && !t.isVideoTexture && !t.isCanvasTexture && t.image && t.anisotropy < an){ t.anisotropy = an; t.needsUpdate = true; } } } });
     r.shadowMap.needsUpdate = true; },
   /* keep it smooth: if Ultra drops below ~28 fps for a while on this device, step down to Standard once */
-  tick(dt){ if (!this.ready) return; const L = Lounge; if (L.composer && !this.postDone){ this.postDone = true; this.apply(this.level); }
+  tick(dt){ if (!this.ready) return; const L = Lounge; try{ Vibe.tick(); }catch(e){} if (L.composer && !this.postDone){ this.postDone = true; this.apply(this.level); }
     const xr = L.renderer.xr.isPresenting; if (xr && this.sun) this.key(false); else if (!xr && !this.sun && this.level === "ultra") this.key(true); if (xr) return;
     if (this.sun) this.follow();
     this.fpsT += dt; this.frames++; if (this.fpsT >= 2){ const fps = this.frames/this.fpsT; this.fpsT = 0; this.frames = 0;
@@ -18474,9 +18536,9 @@ const GFX = {
     b.textContent = this.level === "ultra" ? "💎" : this.level === "low" ? "🔋" : "✨"; },
   menu(){ let m = $("#gfxMenu"); if (m){ m.remove(); return; }
     m = document.createElement("div"); m.id = "gfxMenu"; m.className = "gfxmenu"; m.setAttribute("role", "menu");
-    m.innerHTML = `<b>Graphics</b>${Object.entries(this.LEVELS).map(([k, v]) => `<button type="button" role="menuitemradio" aria-checked="${k === this.level}" class="${k === this.level ? "on" : ""}" data-lv="${k}"><span>${v.name}</span><small>${v.tip}</small></button>`).join("")}<small class="hint">In a VR headset, the picture stays tuned for smooth, comfortable motion.</small>`;
+    m.innerHTML = `<b>Graphics</b>${Object.entries(this.LEVELS).map(([k, v]) => `<button type="button" role="menuitemradio" aria-checked="${k === this.level}" class="${k === this.level ? "on" : ""}" data-lv="${k}"><span>${v.name}</span><small>${v.tip}</small></button>`).join("")}<button type="button" role="menuitemcheckbox" aria-checked="${Vibe.on()}" class="${Vibe.on() ? "on" : ""}" data-vibe="1"><span>🌴 Cinematic City look ${Vibe.on() ? "· On" : "· Off"}</span><small>Golden-hour sun, neon nights, hazy air and glowing colour. Works in VR too.</small></button><small class="hint">In a VR headset, the picture stays tuned for smooth, comfortable motion.</small>`;
     $("#stage").appendChild(m);
-    m.addEventListener("click", e => { const b = e.target.closest("[data-lv]"); if (b){ this.set(b.dataset.lv); m.remove(); } });
+    m.addEventListener("click", e => { if (e.target.closest("[data-vibe]")){ Vibe.set(!Vibe.on()); m.remove(); return; } const b = e.target.closest("[data-lv]"); if (b){ this.set(b.dataset.lv); m.remove(); } });
     setTimeout(() => document.addEventListener("pointerdown", function off(e){ if (!e.target.closest("#gfxMenu")){ m.remove(); document.removeEventListener("pointerdown", off, true); } }, true), 0); }
 };
 
