@@ -1630,7 +1630,7 @@ const IS_TV = (() => { try{ const q = new URLSearchParams(location.search).get("
   return /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|\bAFT[A-Z]|Android ?TV|Google ?TV|CrKey|HbbTV|Roku|VIDAA|Hisense|Viera|Opera TV|AppleTV|\bDTV\b|LargeScreen/i.test(UA) || (/Android/.test(UA) && !/Mobile/.test(UA) && /\bTV\b/.test(UA)); })();
 if (IS_TV) document.documentElement.classList.add("tv");
 /* opened from the Meta Quest app (the APK starts at /app/?source=quest); remembered for this session */
-const IN_QUEST_APP = (() => { try{ const q = /[?&]source=quest\b/.test(location.search) || /^android-app:\/\/online\.turnupmusic\.app/.test(document.referrer || "");
+const IN_QUEST_APP = (() => { try{ const q = /[?&]source=(quest|play|amazon|samsung|ios|msstore|tvapp)\b/.test(location.search) || /^android-app:\/\/online\.turnupmusic\.app/.test(document.referrer || "");
   if (q) sessionStorage.setItem("tum:questApp", "1"); return q || sessionStorage.getItem("tum:questApp") === "1"; }catch(e){ return false; } })();
 if (IN_QUEST_APP) document.documentElement.classList.add("questapp");
 const IN_FRAME = (() => { try{ return window.self !== window.top; }catch(e){ return true; } })();
@@ -12884,7 +12884,7 @@ const VIP = {
     if ($("#vipBuy")) $("#vipBuy").hidden = role === "owner";
     if ($("#vipBuyNote")) $("#vipBuyNote").textContent = this.cfg.payUrl ? `${this.cfg.price}. After you pay, your VIP turns on automatically once it's confirmed (usually within a day). Keep your member ID handy.${this.cfg.note ? " " + this.cfg.note : ""}` : "VIP sign-up opens soon. Ask the host for a membership and give them your member ID.";
     if ($("#vipPay")) $("#vipPay").hidden = !this.cfg.payUrl || IN_QUEST_APP;
-    if (IN_QUEST_APP && $("#vipBuyNote")) $("#vipBuyNote").textContent = "Memberships can't be bought in the Quest app. If you already have one, all its perks work here.";
+    if (IN_QUEST_APP && $("#vipBuyNote")) $("#vipBuyNote").textContent = "Memberships can't be bought in this app. If you already have one, all its perks work here.";
     if ($("#vipAdmin")) $("#vipAdmin").hidden = role !== "owner";
     if ($("#vipTiers")){ const cur = role === "mod" ? "vip" : role === "owner" ? "pro" : role;
       $("#vipTiers").innerHTML = this.TIERS.map(t => `<div class="tier${t.id === cur ? " cur" : ""}"><h4>${t.id === "guest" ? "Free" : esc(this.badge(t.id))}</h4>${IN_QUEST_APP && t.id !== "guest" ? "" : `<div class="price">${esc(t.id === "guest" ? "Free" : this.tierPrice(t.id)).replace(/ \/ (\w+)/, " <small>/ $1</small>")}</div>`}${t.id !== "guest" ? `<div class="hint">Everything in ${t.id === "plus" ? "Free" : t.id === "vip" ? "Plus" : "VIP"}, plus:</div>` : ""}<ul>${t.perks.map(p => `<li>${esc(p)}</li>`).join("")}</ul>${t.id === cur ? `<span class="curtag">✓ Your plan</span>` : t.id !== "guest" && !IN_QUEST_APP && this.rank(t.id) > this.rank(role) ? `<button class="primary tiny" type="button" data-tier="${t.id}">Choose ${esc(t.name)}</button>` : ""}</div>`).join(""); }
