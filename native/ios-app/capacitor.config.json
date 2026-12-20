@@ -1,0 +1,13 @@
+{
+  "appId": "online.turnupmusic.app",
+  "appName": "Turn Up Music",
+  "webDir": "www",
+  "backgroundColor": "#120C09",
+  "ios": {
+    "contentInset": "never",
+    "appendUserAgent": "TurnUpMusicIOS",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false,
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

@@ -1630,7 +1630,8 @@ const IS_TV = (() => { try{ const q = new URLSearchParams(location.search).get("
   return /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|\bAFT[A-Z]|Android ?TV|Google ?TV|CrKey|HbbTV|Roku|VIDAA|Hisense|Viera|Opera TV|AppleTV|\bDTV\b|LargeScreen/i.test(UA) || (/Android/.test(UA) && !/Mobile/.test(UA) && /\bTV\b/.test(UA)); })();
 if (IS_TV) document.documentElement.classList.add("tv");
 /* opened from the Meta Quest app (the APK starts at /app/?source=quest); remembered for this session */
-const IN_QUEST_APP = (() => { try{ const q = /[?&]source=(quest|play|amazon|samsung|ios|msstore|tvapp)\b/.test(location.search) || /^android-app:\/\/online\.turnupmusic\.app/.test(document.referrer || "");
+const IN_IOS_APP = /\bTurnUpMusicIOS\b/.test(navigator.userAgent);
+const IN_QUEST_APP = (() => { try{ const q = /[?&]source=(quest|play|amazon|samsung|ios|msstore|tvapp)\b/.test(location.search) || IN_IOS_APP || /^android-app:\/\/online\.turnupmusic\.app/.test(document.referrer || "");
   if (q) sessionStorage.setItem("tum:questApp", "1"); return q || sessionStorage.getItem("tum:questApp") === "1"; }catch(e){ return false; } })();
 if (IN_QUEST_APP) document.documentElement.classList.add("questapp");
 const IN_FRAME = (() => { try{ return window.self !== window.top; }catch(e){ return true; } })();
@@ -1720,6 +1721,7 @@ function tryAttempt(st, token, attempts, i){
   });
 }
 function connectViz(a){
+  if (IN_IOS_APP) return;   // iPhone app: play straight through iOS so the radio keeps going with the screen locked
   // Only route sound through the visualizer when its engine is running; otherwise the stream would go silent.
   if (!actx || actx.state !== "running") return;
   try{
@@ -1847,10 +1849,23 @@ function setMediaSession(){
   }catch(e){}
 }
 
+/* ---------- iPhone app: lock screen and Control Center ---------- */
+const NativeNow = {
+  key: "", wired: false,
+  plugin(){ try{ return IN_IOS_APP && window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.NowPlaying; }catch(e){ return null; } },
+  sync(){ const P = this.plugin(); if (!P) return;
+    if (!this.wired){ this.wired = true; try{ P.addListener("command", e => { const a = e && e.action;
+      if (a === "play"){ if (!S.playing && !S.loading) togglePlay(); } else if (a === "pause"){ if (S.playing || S.loading) togglePlay(); }
+      else if (a === "toggle") togglePlay(); else if (a === "next") step(1); else if (a === "previous") step(-1); }); }catch(e){} }
+    if (!S.current){ if (this.key){ this.key = ""; try{ P.clear(); }catch(e){} } return; }
+    const d = {title: S.track.title || S.current.name, artist: S.track.artist || S.current.tag || "Live radio", album: S.current.name, artwork: S.track.art || S.current.logo || "", playing: !!(S.playing || S.loading)};
+    const k = JSON.stringify(d); if (k === this.key) return; this.key = k; try{ P.update(d); }catch(e){} }
+};
+
 /* ---------- UI ---------- */
 const ICON_PLAY = '<path fill="currentColor" d="M8 5v14l11-7z"/>';
 const ICON_PAUSE = '<path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
-function ui(){
+function ui(){ try{ NativeNow.sync(); }catch(e){}
   const st = S.current;
   $("#npStation").textContent = st ? st.name : "Pick a station";
   $("#npTitle").textContent = st ? (S.track.title || st.name) : "Feel the beat";
