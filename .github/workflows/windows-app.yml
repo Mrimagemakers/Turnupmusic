@@ -7,6 +7,9 @@ on:
       - 'native/windows-app/**'
       - '.github/workflows/windows-app.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -32,3 +35,11 @@ jobs:
           name: TurnUpMusic-MicrosoftStore
           path: native/windows-app/dist/*.appx
           if-no-files-found: error
+      - name: Publish to a GitHub release (for upload to Partner Center)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=windows-store-1.0.1
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Turn Up Music for Windows (Microsoft Store) 1.0.1" --notes "Unsigned Store packages. Upload these .appx files in Partner Center; the Store signs them." --prerelease
+          gh release upload "$TAG" dist/*.appx --clobber
