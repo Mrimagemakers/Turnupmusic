@@ -1,0 +1,36 @@
+name: Stage Windows packages for Partner Center upload
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/stage-windows-upload.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download release packages and split into <100 MB parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p tmpdl dl/win
+          gh release download windows-store-1.0.1 -D tmpdl -p '*.appx'
+          for f in tmpdl/*.appx; do
+            b=$(basename "$f")
+            split -b 60m -d -a 1 "$f" "dl/win/$b.part"
+            sha256sum "$f" | cut -d' ' -f1 > "dl/win/$b.sha256"
+            stat -c %s "$f" > "dl/win/$b.size"
+          done
+          ls -la dl/win
+      - name: Commit parts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dl/win
+          git commit -m "Temporary: Windows packages for Partner Center upload (remove after upload)"
+          git push
