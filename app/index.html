@@ -1669,7 +1669,7 @@ const IS_TV = (() => { try{ const q = new URLSearchParams(location.search).get("
 if (IS_TV) document.documentElement.classList.add("tv");
 /* opened from the Meta Quest app (the APK starts at /app/?source=quest); remembered for this session */
 const IN_IOS_APP = /\bTurnUpMusicIOS\b/.test(navigator.userAgent);
-const IN_QUEST_APP = (() => { try{ const q = /[?&]source=(quest|play|amazon|samsung|ios|msstore|tvapp)\b/.test(location.search) || IN_IOS_APP || /^android-app:\/\/online\.turnupmusic\.app/.test(document.referrer || "");
+const IN_QUEST_APP = (() => { try{ const q = /[?&]source=(quest|play|amazon|samsung|ios|msstore|tvapp)\b/.test(location.search) || IN_IOS_APP || /^(android-app:\/\/online\.turnupmusic\.app|app-info:\/\/platform\/microsoft-store)/.test(document.referrer || "");
   if (q) sessionStorage.setItem("tum:questApp", "1"); return q || sessionStorage.getItem("tum:questApp") === "1"; }catch(e){ return false; } })();
 if (IN_QUEST_APP) document.documentElement.classList.add("questapp");
 const IN_FRAME = (() => { try{ return window.self !== window.top; }catch(e){ return true; } })();
