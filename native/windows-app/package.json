@@ -1,0 +1,38 @@
+{
+  "name": "turnupmusic",
+  "productName": "Turn Up Music",
+  "version": "1.0.1",
+  "description": "Internet radio with a 3D VR lounge",
+  "author": "PenGame Publishing",
+  "homepage": "https://turnupmusic.online",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "dist": "electron-builder --win appx --x64 --arm64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "online.turnupmusic.app",
+    "productName": "Turn Up Music",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "package.json"],
+    "win": {
+      "target": [{ "target": "appx", "arch": ["x64", "arm64"] }],
+      "icon": "build/icon.png"
+    },
+    "appx": {
+      "identityName": "PenGamePublishing.TurnUpMusic",
+      "publisher": "CN=CA9BC676-802D-4CB1-99E4-DAFE522C2D9F",
+      "publisherDisplayName": "PenGame Publishing",
+      "applicationId": "TurnUpMusic",
+      "displayName": "Turn Up Music",
+      "backgroundColor": "#120c09",
+      "languages": ["en-US"],
+      "showNameOnTiles": true,
+      "artifactName": "TurnUpMusic-${version}-${arch}.${ext}"
+    }
+  }
+}
